@@ -145,12 +145,12 @@ test("byoyomi replaces the last-move marker with contrasting seconds and restore
     const digit = () => render().match(/<text[^>]*class="byoyomi-countdown"[^>]*>(\d)<\/text>/);
     assert.equal(digit()?.[1], "9", "offline preview shows countdown despite frozen clocks");
     assert.match(digit()![0], /fill="#000"/, "black digit on the last white stone");
-    assert.doesNotMatch(render(), /<polygon/);
+    assert.doesNotMatch(render(), /class="last-move"/);
 
     const s = state.session;
     s.spectating = true;
     assert.equal(digit(), null, "spectators keep the last-move marker during byoyomi");
-    assert.match(render(), /<polygon/);
+    assert.match(render(), /class="last-move"/);
     s.spectating = false;
     assert.equal(digit()?.[1], "9", "players still see the countdown");
     state.frozen = false;
@@ -161,7 +161,7 @@ test("byoyomi replaces the last-move marker with contrasting seconds and restore
     }
     state.now = clock.at + 9;
     assert.equal(digit(), null, "zero has no spoken countdown");
-    assert.match(render(), /<polygon/);
+    assert.match(render(), /class="last-move"/);
     state.now = clock.at;
     for (const patch of [
       { pending: true }, { counting: true }, { confirmation: true },
@@ -990,7 +990,7 @@ test("variation numbers follow surviving stones, and alternate continuations rep
     const state = { ...c.state, session: { ...c.state.session, ...c.state.review } };
     const svg = renderToStaticMarkup(createElement(BoardView, { state, hover() {}, play() {} }));
     assert.equal((svg.match(/class="variation-number"/g) ?? []).length, 8);
-    assert.doesNotMatch(svg, /<polygon/);
+    assert.doesNotMatch(svg, /class="last-move"/);
     assert.equal(playablePoint(state, 18), 18, "replay accepts either side's legal move");
     assert.equal(playablePoint(state, 20), null, "occupied points cannot be played");
   } finally { c.dispose(); }

@@ -1,3 +1,4 @@
+import { OrbitControls, useOrbit } from "./Orbit";
 import { faBackwardStep, faArrowLeft, faArrowRight, faForwardStep, faDownload } from "@fortawesome/free-solid-svg-icons";
 import { Icon } from "./Icon";
 import { formatError } from "./error-message";
@@ -169,6 +170,7 @@ export function App({ controller: c, recordError, reviewProfiles }: {
   recordError?: string;
   reviewProfiles?: ReviewProfiles;
 }) {
+  const orbit = useOrbit();
   const [coordinates, setCoordinates] = useState(rememberedCoordinates);
   useEffect(() => rememberCoordinates(coordinates), [coordinates]);
   const state = useSyncExternalStore(c.subscribe, c.getState);
@@ -422,7 +424,7 @@ export function App({ controller: c, recordError, reviewProfiles }: {
       >
         <div hidden={showMenu} className={`layout${c.previewCoordinates || coordinates ? " has-coordinates" : ""}`}>
           <section className="board-wrap">
-            <BoardView
+            <BoardView orbit={orbit}
               coordinates={c.previewCoordinates || coordinates}
               state={displayState}
               hover={(point) => {
@@ -444,6 +446,7 @@ export function App({ controller: c, recordError, reviewProfiles }: {
                 reviewProfiles={reviewProfiles}
               />
               <Player key={bottomColor} state={displayState} controller={c} color={bottomColor} reviewProfiles={reviewProfiles} />
+              <OrbitControls orbit={orbit} />
               <button
                 id="quit-room"
                 className="button secondary"

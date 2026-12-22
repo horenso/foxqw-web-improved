@@ -1,3 +1,4 @@
+import { OrbitControls, useOrbit } from "./Orbit";
 import { useMemo, useState } from "preact/hooks";
 import { BoardView } from "./BoardView";
 import { Board } from "./board";
@@ -10,6 +11,7 @@ const sample = [72, 300, 60, 303, 79, 288, 287, 268, 286, 267, 248, 249, 246, 23
 export function BoardDemo() {
   const [moves, setMoves] = useState(sample);
   const [preview, hover] = useState<number | null>(null);
+  const orbit = useOrbit();
   const [coordinates, showCoordinates] = useState(false);
   const initial = useMemo(() => new Session().snapshot(), []);
   const board = useMemo(() => {
@@ -29,10 +31,11 @@ export function BoardDemo() {
   };
   return <section className="board-demo">
     <header><h1>3D board demo</h1><a href={appRoot}>Back to login</a></header>
-    <p aria-live="polite">{board.turn === 1 ? "Black" : "White"} to play · Tap an intersection to place a stone.</p>
-    <BoardView state={state} hover={hover} coordinates={coordinates}
+    <p aria-live="polite">{board.turn === 1 ? "Black" : "White"} to play · {orbit.active ? "Drag the board to rotate and tilt." : "Tap an intersection to place a stone."}</p>
+    <BoardView orbit={orbit} state={state} hover={hover} coordinates={coordinates}
       play={point => { hover(null); setMoves([...moves, point]); }} />
     <footer>
+      <OrbitControls orbit={orbit} />
       <button className="button" disabled={!moves.length} onClick={() => setMoves(moves.slice(0, -1))}>Undo</button>
       <button className="button" onClick={() => setMoves([])}>Clear</button>
       <button className="button" onClick={() => setMoves(sample)}>Reset sample</button>

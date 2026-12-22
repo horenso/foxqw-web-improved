@@ -1,3 +1,5 @@
+import { camera, type Orbit } from "./Orbit";
+import { useMemo } from "preact/hooks";
 import { Board3D } from "./Board3D";
 import { Fragment, memo, useLayoutEffect, useRef, useState, type PointerEvent, type MouseEvent } from "preact/compat";
 import { Board } from "./board.ts";
@@ -19,6 +21,7 @@ const location = (p: number) => ({
 });
 export function pointAt(
   event: MouseEvent<SVGSVGElement> | PointerEvent<SVGSVGElement>,
+  view?: ReturnType<typeof camera>,
 ): number | null {
   const rect = event.currentTarget.getBoundingClientRect();
   if (
@@ -33,6 +36,11 @@ export function pointAt(
   const viewBox = event.currentTarget.viewBox.baseVal;
   const px = viewBox.x + ((event.clientX - rect.left) * viewBox.width) / rect.width;
   const py = viewBox.y + ((event.clientY - rect.top) * viewBox.height) / rect.height;
+  if (view) {
+    const { x, z } = view.unproject((px-inset)/width, (py-inset)/width);
+    const col = Math.round(x+9), row = Math.round(z+9);
+    return col >= 0 && col < size && row >= 0 && row < size ? row*size+col : null;
+  }
   const x = Math.round((px - margin) / step),
     y = Math.round((py - margin) / step);
   if (x < 0 || x >= size || y < 0 || y >= size) return null;
@@ -117,17 +125,38 @@ const BoardStones = memo(function BoardStones({ stones }: { stones: number[] }) 
 });
 
 export function BoardView({
+  orbit,
   state,
   coordinates = false,
   hover,
   play,
 }: {
   state: UIState;
+  orbit?: Orbit;
   coordinates?: boolean;
   hover: (p: number | null) => void;
   play: (p: number) => void;
 }) {
-  const [solid, setSolid] = useState(false);
+  const [fallbackSolid, fallbackReady] = useState(false);
+  const solid = orbit?.solid ?? fallbackSolid;
+  const active = solid && orbit?.active;
+  const view = useMemo(() => camera(orbit?.view ?? { angle: 0, tilt: 0 }, width/step), [orbit?.view]);
+  const rotated = solid && !!(view.angle || view.tilt);
+  const drag = useRef<{ id: number; x: number; y: number; angle: number; tilt: number; scale: number } | null>(null);
+  const gesture = useRef(false);
+  function project(cx: number, cy: number, height = 0) {
+    if (!rotated) return { cx, cy, scale: 1 };
+    const q = view.project((cx-extent/2)/step, (cy-extent/2)/step, height);
+    return { cx: inset+q.x*width, cy: inset+q.y*width, scale: q.scale*width/step };
+  }
+  function position(point: number, height = 0) {
+    const { cx, cy } = location(point);
+    return project(cx, cy, height);
+  }
+  function label(x: number, y: number) {
+    const { cx, cy } = project(x, y);
+    return { x: cx/coordinateScale, y: cy/coordinateScale };
+  }
   const svg = useRef<SVGSVGElement>(null);
   const [pixelWidth, setPixelWidth] = useState(width + 2 * coordinateGutterPixels);
   useLayoutEffect(() => {
@@ -153,7 +182,7 @@ export function BoardView({
   const last = s.last_move;
   const marker =
     !counted && last && last[1] !== null && last[2] !== null
-      ? location(last[2] * size + last[1])
+      ? position(last[2] * size + last[1], .39)
       : null;
   const clock = s.clocks[s.turn];
   const reading = clock && clockReading(
@@ -177,11 +206,34 @@ export function BoardView({
       viewBox={`${coordinates ? inset - coordinateGutter : inset} ${coordinates ? inset - coordinateGutter : inset} ${coordinates ? width + 2 * coordinateGutter : width} ${coordinates ? width + 2 * coordinateGutter : width}`}
       // Lowercase: Preact writes the prop name verbatim, and SVG only honours tabindex.
       tabindex={-1}
-      onPointerMove={(e) => hover(playablePoint(state, pointAt(e)))}
+      className={active ? "orbiting" : undefined}
+      onPointerDown={e => {
+        if (!e.isPrimary || e.button !== 0 || drag.current) return;
+        gesture.current = !!(solid && orbit && (active || e.altKey));
+        if (!gesture.current) return;
+        e.preventDefault();
+        hover(null);
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, angle: view.angle,
+          tilt: view.tilt, scale: Math.PI/e.currentTarget.getBoundingClientRect().width };
+      }}
+      onPointerMove={e => {
+        const d = drag.current;
+        if (d && d.id === e.pointerId) {
+          orbit?.setView({ angle: d.angle-(e.clientX-d.x)*d.scale,
+            tilt: Math.max(0, Math.min(1.12, d.tilt-(e.clientY-d.y)*d.scale*.65)) });
+        } else if (!active && !d) hover(playablePoint(state, pointAt(e, rotated ? view : undefined)));
+      }}
+      onLostPointerCapture={e => {
+        if (drag.current?.id !== e.pointerId) return;
+        drag.current = null;
+        if (orbit) orbit.save(orbit.view);
+      }}
       onPointerLeave={() => hover(null)}
       onPointerCancel={() => hover(null)}
       onClick={(e) => {
-        const point = pointAt(e);
+        if (active || gesture.current) return;
+        const point = pointAt(e, rotated ? view : undefined);
         const p = playablePoint(state, point);
         if (p !== null) play(p);
       }}
@@ -239,8 +291,11 @@ export function BoardView({
         y={inset}
         width={width}
         height={width}
-        fill="#d6b77d"
+        fill={solid ? "transparent" : "#d6b77d"}
       />
+      <Board3D stones={s.stones} inset={inset} width={width} step={step} ready={orbit?.ready ?? fallbackReady}
+        view={view} last={marker && last && !state.review?.variation && countdown === null
+          ? last[2]! * size + last[1]! : -1} />
       {coordinates && (
         <g className="board-coordinates" pointerEvents="none" fill="currentColor"
           transform={`scale(${coordinateScale})`}
@@ -251,10 +306,10 @@ export function BoardView({
             const farEdge = extent - inset + coordinateGutter / 2;
             const letter = "ABCDEFGHJKLMNOPQRST"[i];
             return <Fragment key={i}>
-              <text x={p / coordinateScale} y={nearEdge / coordinateScale}>{letter}</text>
-              <text x={p / coordinateScale} y={farEdge / coordinateScale}>{letter}</text>
-              <text x={nearEdge / coordinateScale} y={p / coordinateScale}>{size - i}</text>
-              <text x={farEdge / coordinateScale} y={p / coordinateScale}>{size - i}</text>
+              <text {...label(p, nearEdge)}>{letter}</text>
+              <text {...label(p, farEdge)}>{letter}</text>
+              <text {...label(nearEdge, p)}>{size - i}</text>
+              <text {...label(farEdge, p)}>{size - i}</text>
             </Fragment>;
           })}
         </g>
@@ -281,10 +336,10 @@ export function BoardView({
       </g>
       <BoardStones stones={s.stones} />
       </g>
-      <Board3D stones={s.stones} inset={inset} width={width} step={step} ready={setSolid} />
+
       <g pointerEvents="none">
         {Object.entries(state.review?.moveNumbers ?? {}).map(([point, number]) => {
-          const { cx, cy } = location(Number(point));
+          const { cx, cy } = position(Number(point), .39);
           return <text key={point} className="variation-number"
             x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
             fill={s.stones[Number(point)] === 1 ? "#fff" : "#000"}>{number}</text>;
@@ -301,10 +356,8 @@ export function BoardView({
             {countdown}
           </text>
         ) : (
-          <polygon
-            points={`${marker.cx},${marker.cy} ${marker.cx},${marker.cy + radius} ${marker.cx + radius},${marker.cy}`}
-            fill={last?.[0] === 1 ? "#fff" : "#000"}
-          />
+          !solid && <circle className="last-move" cx={marker.cx} cy={marker.cy} r={radius*.39}
+            fill="none" stroke={last?.[0] === 1 ? "#fff" : "#000"} strokeWidth={radius*.164} />
         ))}
       </g>
       <g
@@ -316,7 +369,7 @@ export function BoardView({
           if (!color || (estimate?.stones ?? s.stones)[p] === color)
             return null;
           const side = step * 0.28,
-            { cx, cy } = location(p);
+            { cx, cy } = position(p, s.stones[p] ? .39 : 0);
           return (
             <rect
               key={p}
@@ -333,7 +386,11 @@ export function BoardView({
         })}
       </g>
       <g className="stone-preview" opacity={0.4} pointerEvents="none">
-        {preview !== null && <Stone point={preview} color={s.turn} />}
+        {!active && preview !== null && (rotated
+          ? <ellipse cx={position(preview).cx} cy={position(preview).cy}
+              rx={radius*position(preview).scale} ry={radius*position(preview).scale*Math.cos(view.tilt)}
+              fill={s.turn === 1 ? "#111" : "#fff"} />
+          : <Stone point={preview} color={s.turn} />)}
       </g>
     </svg>
   );
