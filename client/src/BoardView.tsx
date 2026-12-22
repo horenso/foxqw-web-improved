@@ -15,9 +15,9 @@ const inset = margin - radius - edgePadding,
   width = extent - 2 * inset;
 // Whole-pixel gutters keep the wood and adjacent player card edges aligned.
 export const coordinateGutterPixels = 27;
-const location = (p: number) => ({
-  cx: margin + (p % size) * step,
-  cy: margin + Math.floor(p / size) * step,
+const location = (p: number, offsets?: Int8Array) => ({
+  cx: margin + (p % size + (offsets?.[2*p] ?? 0)/100) * step,
+  cy: margin + (Math.floor(p / size) + (offsets?.[2*p+1] ?? 0)/100) * step,
 });
 export function pointAt(
   event: MouseEvent<SVGSVGElement> | PointerEvent<SVGSVGElement>,
@@ -78,13 +78,15 @@ export function playablePoint(
   }
 }
 function Stone({
+  offsets,
   point,
   color,
 }: {
+  offsets?: Int8Array;
   point: number;
   color: number;
 }) {
-  const { cx, cy } = location(point),
+  const { cx, cy } = location(point, offsets),
     name = color === 1 ? "black" : "white";
   const glowX = cx - radius * 0.2,
     glowY = cy - radius * 0.24;
@@ -108,12 +110,13 @@ function Stone({
   );
 }
 // Stones only change when the position changes, not on clocks or hover.
-const BoardStones = memo(function BoardStones({ stones }: { stones: number[] }) {
+const BoardStones = memo(function BoardStones({ stones, offsets }: { stones: number[]; offsets?: Int8Array }) {
   return (
     <g className="board-stones" pointerEvents="none">
       {stones.map((color, p) =>
         color ? (
           <Stone
+            offsets={offsets}
             key={p}
             point={p}
             color={color}
@@ -125,6 +128,7 @@ const BoardStones = memo(function BoardStones({ stones }: { stones: number[] }) 
 });
 
 export function BoardView({
+  offsets,
   use3D = true,
   orbit,
   state,
@@ -134,6 +138,7 @@ export function BoardView({
 }: {
   state: UIState;
   orbit?: Orbit;
+  offsets?: Int8Array;
   use3D?: boolean;
   coordinates?: boolean;
   hover: (p: number | null) => void;
@@ -160,7 +165,7 @@ export function BoardView({
     return { cx: inset+q.x*width, cy: inset+q.y*width, scale: q.scale*width/step };
   }
   function position(point: number, height = 0) {
-    const { cx, cy } = location(point);
+    const { cx, cy } = location(point, height ? offsets : undefined);
     return project(cx, cy, height);
   }
   function label(x: number, y: number) {
@@ -311,7 +316,7 @@ export function BoardView({
         fill={solid ? "transparent" : "#d6b77d"}
       />
       {/* The shader bakes its label atlas during initialization. */}
-      {use3D && <Board3D key={coordinates ? "labels" : "plain"} coordinates={coordinates}
+      {use3D && <Board3D offsets={offsets} key={coordinates ? "labels" : "plain"} coordinates={coordinates}
         stones={s.stones} inset={inset} width={width} ready={orbit?.ready ?? fallbackReady}
         view={view} last={marker && last && !state.review?.variation && countdown === null
           ? last[2]! * size + last[1]! : -1} />}
@@ -354,7 +359,7 @@ export function BoardView({
           )),
         )}
       </g>
-      <BoardStones stones={s.stones} />
+      <BoardStones offsets={offsets} stones={s.stones} />
       </>}
       </g>
 

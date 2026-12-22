@@ -1,5 +1,6 @@
 import { OrbitControls, useOrbit } from "./Orbit";
 import { useMemo, useState } from "preact/hooks";
+import { stoneOffsets } from "./stone-offsets";
 import { BoardView } from "./BoardView";
 import { Board } from "./board";
 import { Session } from "./session";
@@ -21,12 +22,18 @@ export function BoardDemo() {
     setUse3D(next);
   }
   const [coordinates, showCoordinates] = useState(false);
+  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 32));
+  const [fuzzy, setFuzzy] = useState(() => {
+    try { return localStorage.getItem("foxwq-web.fuzzy") === "on"; }
+    catch { return false; }
+  });
   const initial = useMemo(() => new Session().snapshot(), []);
   const board = useMemo(() => {
     const position = new Board();
     for (const p of moves) position.play(p % 19, Math.floor(p / 19));
     return position;
   }, [moves]);
+  const offsets = useMemo(() => fuzzy ? stoneOffsets(board, seed) : undefined, [board, seed, fuzzy]);
   const state: UIState = {
     session: {
       ...initial, phase: "playing", gameId: "demo", color: board.turn,
@@ -47,13 +54,18 @@ export function BoardDemo() {
       <a href={appRoot}>Back to login</a>
     </header>
     <p aria-live="polite">{board.turn === 1 ? "Black" : "White"} to play · {orbit.solid && orbit.active ? "Drag the board to rotate and tilt." : "Tap an intersection to place a stone."}</p>
-    <BoardView use3D={use3D} orbit={orbit} state={state} hover={hover} coordinates={coordinates}
+    <BoardView offsets={offsets} use3D={use3D} orbit={orbit} state={state} hover={hover} coordinates={coordinates}
       play={point => { hover(null); setMoves([...moves, point]); }} />
     <footer>
       {use3D && <OrbitControls orbit={orbit} />}
       <button className="button" disabled={!moves.length} onClick={() => setMoves(moves.slice(0, -1))}>Undo</button>
       <button className="button" onClick={() => setMoves([])}>Clear</button>
       <button className="button" onClick={() => setMoves(sample)}>Reset sample</button>
+      <label><input type="checkbox" checked={fuzzy} onChange={event => {
+        const enabled = event.currentTarget.checked;
+        setFuzzy(enabled);
+        try { localStorage.setItem("foxwq-web.fuzzy", enabled ? "on" : "off"); } catch { /* Session only. */ }
+      }} /> Fuzzy stone placement</label>
       <label><input type="checkbox" checked={coordinates} onChange={() => showCoordinates(!coordinates)} /> Coordinates</label>
     </footer>
   </section>;

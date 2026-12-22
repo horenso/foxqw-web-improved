@@ -5,7 +5,8 @@
 #include "raymath.h"
 #include "rlgl.h"
 
-static signed char cells[19*19];
+static signed char cells[3*19*19];
+static signed char *const offsets = cells + 19*19;
 static Model body, stone;
 static Shader surface;
 static int kindLoc, sizeLoc, lightLoc, markerLoc, occupiedLoc;
@@ -52,7 +53,7 @@ static const char *fragment =
     "#version 300 es\n"
     "precision highp float; precision highp int; in vec2 uv; in vec3 p,n; out vec4 color;"
     "uniform sampler2D texture0;"
-    "uniform vec3 marker; uniform int occupied[19];"
+    "uniform vec3 marker; uniform ivec4 occupied[91];"
     "uniform vec2 size; uniform vec2 turn; uniform int kind;"
     "float hash(float t){return fract(sin(mod(t,4096.)*73.31)*4312.21);}"
     "float noise(float t){return mix(hash(floor(t)),hash(floor(t)+1.),smoothstep(0.,1.,fract(t)));}"
@@ -104,8 +105,11 @@ static const char *fragment =
     "     for(int j=0;j<2;j++) for(int i=0;i<2;i++){"
     "       ivec2 pos=baseCell+ivec2(i,j);"
     "       if(any(lessThan(pos,ivec2(0))) || any(greaterThanEqual(pos,ivec2(19)))) continue;"
-    "       if((occupied[pos.y] & (1<<pos.x))==0) continue;"
-    "       float r=length(offsetCell-vec2(pos))/1.56;"
+    "       int index=pos.y*19+pos.x;"
+    "       int code=occupied[index/4][index%4];"
+    "       if(code==0) continue;"
+    "       vec2 shift=(vec2(code&31,code>>5)-16.)*.01;"
+    "       float r=length(offsetCell-vec2(pos)-shift)/1.56;"
     "       light*=1.-.82*(1.-smoothstep(.145,.50,r));"
     "     }"
     "     wood=mix(vec3(.068,.038,.018),wood,light);"
@@ -196,16 +200,19 @@ EMSCRIPTEN_KEEPALIVE void render(int w, int h, int pixelsX, int pixelsY, float m
     SetShaderValue(surface,markerLoc,marker,SHADER_UNIFORM_VEC3);
     float c=cosf(angle), s=sinf(angle);
     SetShaderValue(surface,lightLoc,(float[]){c,s},SHADER_UNIFORM_VEC2);
-    // One bit per intersection, packed by row for the fragment shader.
-    int occupied[19] = {0};
+    // Two biased five-bit offsets per stone, zero for an empty point.
+    // Four points per uniform vector keeps this within WebGL 2 limits.
+    int occupied[91*4] = {0};
     for (int i=0;i<w*h;i++) {
-        if (cells[i]) occupied[i/w] |= 1 << (i%w);
+        if (cells[i]) occupied[19*(i/w)+i%w] = (16+offsets[2*i]) | ((16+offsets[2*i+1])<<5);
     }
-    SetShaderValueV(surface,occupiedLoc,occupied,SHADER_UNIFORM_INT,19);
+    SetShaderValueV(surface,occupiedLoc,occupied,SHADER_UNIFORM_IVEC4,91);
     draw(body,(Vector3){0,-depth/2,0},(Vector3){width,depth,length},0);
     for (int i=0;i<w*h;i++) {
         if (!cells[i]) continue;
         float x=i%w-(w-1)*.5f, z=i/w-(h-1)*.5f;
+        x+=offsets[2*i]*.01f;
+        z+=offsets[2*i+1]*.01f;
         draw(stone,(Vector3){x,.185f,z},(Vector3){.485f,.212f,.485f},cells[i]*(i==last ? 3 : 1));
     }
 }
