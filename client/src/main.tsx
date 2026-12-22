@@ -1,3 +1,4 @@
+import { BoardDemo } from "./BoardDemo";
 import { render } from "preact";
 import { AppRouter } from "./AppRouter";
 import { Controller } from "./controller";
@@ -32,7 +33,7 @@ function initializeController() {
 }
 
 render(
-  <AppRouter initializeController={initializeController} />,
+  new URLSearchParams(location.search).has("demo") ? <BoardDemo /> : <AppRouter initializeController={initializeController} />,
   document.getElementById("root")!,
 );
 

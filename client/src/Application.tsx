@@ -672,6 +672,7 @@ export function App({ controller: c, recordError, reviewProfiles }: {
               country={s.account?.country} />
           </p>
 
+          {loginStep && <a className="demo-link" href="?demo">Try the 3D board</a>}
           {/* Retire the credential form after login, before game downloads. */}
           {loginStep && <form
             id="login-form"
