@@ -9,6 +9,7 @@ static signed char cells[3*19*19];
 static signed char *const offsets = cells + 19*19;
 static Model body, stone;
 static Shader surface;
+static int eyeLoc, stoneLoc, neighborsLoc;
 static int shadowLoc, aspectLoc;
 static int timberLoc, kindLoc, sizeLoc, gridLoc, lightLoc, markerLoc, occupiedLoc;
 
@@ -54,6 +55,7 @@ static const char *fragment =
     "#version 300 es\n"
     "precision highp float; precision highp int; in vec2 uv; in vec3 p,n; out vec4 color;"
     "uniform sampler2D texture0;"
+    "uniform vec3 eye, stoneInfo; uniform vec4 neighbors;"
     "uniform float shadow, aspect; uniform vec3 marker; uniform ivec4 occupied[91];"
     "uniform vec2 gridExtent; uniform vec2 size; uniform vec2 turn; uniform int kind; uniform int timber;"
     "float hash(float t){return fract(sin(mod(t,4096.)*73.31)*4312.21);}"
@@ -122,8 +124,10 @@ static const char *fragment =
     "       int code=occupied[index/4][index%4];"
     "       if(code==0) continue;"
     "       vec2 shift=(vec2(code&31,code>>5)-16.)*.01;"
-    "       float r=length(offsetCell-vec2(pos)-shift)/1.56;"
-    "       light*=1.-shadow*(1.-smoothstep(.145,.50,r));"
+    "       vec2 delta=cell-vec2(pos)-shift;"
+    "       float contact=1.-smoothstep(.12,.55,length(delta));"
+    "       float penumbra=1.-smoothstep(.25,.78,length(offsetCell-vec2(pos)-shift));"
+    "       light*=(1.-shadow*.86*contact)*(1.-shadow*.78*penumbra);"
     "     }"
     "     wood=mix(vec3(.068,.038,.018),wood,light);"
     "   }"
@@ -131,13 +135,45 @@ static const char *fragment =
     " } else {"
     "   vec3 normal=normalize(n*vec3(1.,aspect,1.));"
     "   normal.xz=rot*normal.xz;"
-    "   float diffuse=max(0.,dot(normal,normalize(vec3(-.92,.76,-.22))));"
-    "   float highlight=max(0.,dot(normal,normalize(vec3(-.66,1.,.04))));"
-    "   float rim=smoothstep(-.2,.88,normal.y);"
-    "   vec3 black=vec3(.022,.026,.032)+vec3(.065,.092,.121)*diffuse+.024*rim;"
-    "   vec3 white=vec3(.63,.62,.58)+vec3(.18,.22,.26)*rim+.16*diffuse;"
-    "   vec3 spec=vec3(.76,.89,1.)*(.105*pow(highlight,12.)+.07*pow(highlight,44.));"
-    "   vec3 base=kind>0?black:white;"
+    // A broad overhead softbox and a cool grazing reflection. Use the actual
+    // eye and scaled surface position so reflections move with the camera.
+    "   vec2 loc=rot*(stoneInfo.xy+.485*p.xz);"
+    "   vec3 viewDir=normalize(eye-vec3(loc.x,.485*(1.+p.y)/aspect,loc.y));"
+    "   vec3 key=normalize(vec3(-.84,1.,-.58));"
+    "   float diffuse=max(0.,dot(normal,key));"
+    "   float grazing=1.-max(0.,dot(normal,viewDir));"
+    "   vec3 halfDir=normalize(key+viewDir);"
+    "   vec3 d=normal-halfDir;"
+    "   float lobe=dot(d*d,vec3(.76,1.,1.5));"
+    "   float seed=hash(stoneInfo.z+17.);"
+    "   float sheen=exp(-lobe*(12.+4.*seed));"
+    "   float window=exp(-lobe*(52.+12.*seed));"
+    "   float edge=grazing*grazing*grazing;"
+    "   float sky=smoothstep(-.4,.95,normal.y);"
+    "   vec3 base,spec;"
+    // Grain stays in local coordinates. Fade fine detail below pixel resolution.
+    "   if(kind>0){"
+    "     float fleck=fract(sin(dot(floor(p.xz*65.),vec2(12.13,71.7))+seed)*419.3);"
+    "     base=vec3(.025,.028,.034)+vec3(.044,.058,.075)*diffuse+.034*sky;"
+    "     base+=.014*(seed-.5)+.013*(fleck-.5);"
+    "     spec=vec3(.81,.90,1.)*(.17*sheen+.065*window+.12*edge);"
+    "   }else{"
+    "     float a=6.283*seed;"
+    "     vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;"
+    "     float phase=43.*(q.x+.19*q.y*q.y+.025*sin(4.*q.x+q.y))+seed*21.;"
+    "     float lines=pow(.5+.5*cos(phase),4.)*(1.-smoothstep(1.3,3.8,fwidth(phase)));"
+    "     base=vec3(.53,.49,.45)+vec3(.28,.31,.34)*sky+.155*diffuse;"
+    "     base+=.021*(seed-.5)-vec3(.023,.026,.031)*lines;"
+    "     spec=vec3(.94,.97,1.)*(.058*sheen+.16*window+.105*edge);"
+    "   }"
+    // Wood bounce on the lower cap and soft occlusion near adjacent rims.
+    "   vec3 bounce=timber==2?vec3(.10,.047,.022):vec3(.14,.086,.036);"
+    "   base+=bounce*(1.-smoothstep(-.88,.18,normal.y));"
+    "   vec4 sides=vec4(-p.x,p.x,-p.z,p.z);"
+    "   float ao=dot(neighbors,smoothstep(.70,1.,sides));"
+    "   float visibility=1.-shadow*(.26*ao+.32*smoothstep(.1,1.,-p.y));"
+    "   base*=visibility;"
+    "   spec*=visibility;"
     // Inlay on the upper hemisphere. Use model coordinates so the ring
     // follows the curved mesh and participates in normal depth testing.
     "   if(abs(kind)==3 && p.y>0.){"
@@ -157,6 +193,38 @@ static const char *fragment =
     "   color=vec4(base+spec,1.);"
     " }"
     "}";
+
+// Revolve two shallow caps with a smooth waist. The profile runs from
+// -1 to 1 so the height slider changes neither footprint nor contact point.
+static Mesh lensMesh(void) {
+    enum { rings=24, slices=40 };
+    Mesh m={0};
+    m.vertexCount=(rings+1)*slices;
+    m.triangleCount=2*(rings-1)*slices;
+    m.vertices=MemAlloc(3*m.vertexCount*sizeof(float));
+    m.normals=MemAlloc(3*m.vertexCount*sizeof(float));
+    m.indices=MemAlloc(3*m.triangleCount*sizeof(unsigned short));
+    unsigned short *index=m.indices;
+    for (int j=0;j<=rings;j++) {
+        float latitude=PI*(j/(float)rings-.5f);
+        float t=sinf(latitude), r=fmaxf(0,cosf(latitude));
+        float y=t*(.30f+fabsf(t)*(1.12f-.42f*t*t));
+        // dy/dt transforms the sphere normal by the inverse transpose.
+        float slope=.30f+fabsf(t)*(2.24f-1.68f*t*t);
+        for (int k=0;k<slices;k++) {
+            float a=2*PI*k/slices, x=r*cosf(a), z=r*sinf(a);
+            int i=j*slices+k, next=j*slices+(k+1)%slices;
+            Vector3 n=Vector3Normalize((Vector3){x,t/slope,z});
+            m.vertices[3*i]=x; m.vertices[3*i+1]=y; m.vertices[3*i+2]=z;
+            m.normals[3*i]=n.x; m.normals[3*i+1]=n.y; m.normals[3*i+2]=n.z;
+            if (j==rings) continue;
+            if (j>0) { *index++=i; *index++=i+slices; *index++=next; }
+            if (j<rings-1) { *index++=next; *index++=i+slices; *index++=next+slices; }
+        }
+    }
+    UploadMesh(&m,false);
+    return m;
+}
 
 static Model model(Mesh mesh) {
     Model result = LoadModelFromMesh(mesh);
@@ -179,6 +247,9 @@ EMSCRIPTEN_KEEPALIVE signed char *initialize(void) {
     rlEnableDepthTest();
     surface = LoadShaderFromMemory(vertex,fragment);
     if (!surface.id || surface.id == rlGetShaderIdDefault()) return NULL;
+    eyeLoc = GetShaderLocation(surface,"eye");
+    stoneLoc = GetShaderLocation(surface,"stoneInfo");
+    neighborsLoc = GetShaderLocation(surface,"neighbors");
     markerLoc = GetShaderLocation(surface,"marker");
     shadowLoc = GetShaderLocation(surface,"shadow");
     aspectLoc = GetShaderLocation(surface,"aspect");
@@ -189,7 +260,7 @@ EMSCRIPTEN_KEEPALIVE signed char *initialize(void) {
     gridLoc = GetShaderLocation(surface,"gridExtent");
     body = model(GenMeshCube(1,1,1));
     body.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = coordinateTexture();
-    stone = model(GenMeshSphere(1,16,24));
+    stone = model(lensMesh());
     occupiedLoc = GetShaderLocation(surface,"occupied[0]");
     return cells;
 }
@@ -219,6 +290,7 @@ EMSCRIPTEN_KEEPALIVE void render(int w, int h, int pixelsX, int pixelsY, float m
     SetShaderValue(surface,timberLoc,&timber,SHADER_UNIFORM_INT);
     SetShaderValue(surface,sizeLoc,(float[]){width,length},SHADER_UNIFORM_VEC2);
     SetShaderValue(surface,gridLoc,(float[]){(w-1)*.5f,(h-1)*.5f},SHADER_UNIFORM_VEC2);
+    SetShaderValue(surface,eyeLoc,(float[]){eye.x,eye.y,eye.z},SHADER_UNIFORM_VEC3);
     float marker[]={tone<0 ? -1.f : ((tone>>16)&255)/255.f, ((tone>>8)&255)/255.f, (tone&255)/255.f};
     SetShaderValue(surface,markerLoc,marker,SHADER_UNIFORM_VEC3);
     float c=cosf(angle), s=sinf(angle);
@@ -236,6 +308,11 @@ EMSCRIPTEN_KEEPALIVE void render(int w, int h, int pixelsX, int pixelsY, float m
         float x=i%w-(w-1)*.5f, z=i/w-(h-1)*.5f;
         x+=offsets[2*i]*.01f;
         z+=offsets[2*i+1]*.01f;
+        // Stable finish per intersection, independent of move order and fuzzy placement.
+        SetShaderValue(surface,stoneLoc,(float[]){x,z,(float)i},SHADER_UNIFORM_VEC3);
+        float neighbors[]={i%w>0 && cells[i-1], i%w<w-1 && cells[i+1],
+                           i>=w && cells[i-w], i+w<w*h && cells[i+w]};
+        SetShaderValue(surface,neighborsLoc,neighbors,SHADER_UNIFORM_VEC4);
         draw(stone,(Vector3){x,radius,z},(Vector3){.485f,radius,.485f},cells[i]*(i==last ? 3 : 1));
     }
 }
