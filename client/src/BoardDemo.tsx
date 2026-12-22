@@ -16,12 +16,6 @@ export function BoardDemo({ record, gameId, error }: {
 }) {
   const [moves, setMoves] = useState(sample);
   const [preview, hover] = useState<number | null>(null);
-  const [use3D, setUse3D] = useState(true);
-  function selectView(next: boolean) {
-    if (next === use3D) return;
-    hover(null);
-    setUse3D(next);
-  }
   const [coordinates, showCoordinates] = useState(rememberedCoordinates);
   const initial = useMemo(() => new Session().snapshot(), []);
   const board = useMemo(() => {
@@ -43,10 +37,6 @@ export function BoardDemo({ record, gameId, error }: {
   return <section className="board-demo">
     <header>
       <h1>{record ? "Fox game" : "Board demo"}</h1>
-      <div className="board-mode" role="group" aria-label="Board view">
-        <button className="button" aria-pressed={!use3D} onClick={() => selectView(false)}>2D</button>
-        <button className="button" aria-pressed={use3D} onClick={() => selectView(true)}>3D</button>
-      </div>
       {record ? <button className="button" onClick={() => browseGames()}>All games</button> : <a href={appRoot}>Back to login</a>}
     </header>
     {record && gameId ? <>
@@ -54,7 +44,7 @@ export function BoardDemo({ record, gameId, error }: {
       <p aria-live="polite">Move {board.moves.length} · {error || (record.result && record.result !== "?" ? record.result : "Checking for moves every 30s")} · <button className="button" onClick={() => navigateTo(reviewPath(gameId))}>Review moves</button></p>
     </> : <p aria-live="polite">{board.turn === 1 ? "Black" : "White"} to play · Tap an intersection to place a stone.</p>}
     <div className="demo-surface">
-    <BoardView board={board} use3D={use3D} onCoordinates={value => { showCoordinates(value); rememberCoordinates(value); }} state={state} hover={hover} coordinates={coordinates}
+    <BoardView board={board} onCoordinates={value => { showCoordinates(value); rememberCoordinates(value); }} state={state} hover={hover} coordinates={coordinates}
       play={point => { hover(null); setMoves([...moves, point]); }} />
     </div>
     <footer>

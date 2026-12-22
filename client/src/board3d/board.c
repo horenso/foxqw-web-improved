@@ -9,6 +9,7 @@ static signed char cells[3*19*19];
 static signed char *const offsets = cells + 19*19;
 static Model body, stone;
 static Shader surface;
+static int shadowLoc, aspectLoc;
 static int timberLoc, kindLoc, sizeLoc, gridLoc, lightLoc, markerLoc, occupiedLoc;
 
 // Rasterize the two rows of labels once. Sampling them on the wood lets the
@@ -53,7 +54,7 @@ static const char *fragment =
     "#version 300 es\n"
     "precision highp float; precision highp int; in vec2 uv; in vec3 p,n; out vec4 color;"
     "uniform sampler2D texture0;"
-    "uniform vec3 marker; uniform ivec4 occupied[91];"
+    "uniform float shadow, aspect; uniform vec3 marker; uniform ivec4 occupied[91];"
     "uniform vec2 gridExtent; uniform vec2 size; uniform vec2 turn; uniform int kind; uniform int timber;"
     "float hash(float t){return fract(sin(mod(t,4096.)*73.31)*4312.21);}"
     "float noise(float t){return mix(hash(floor(t)),hash(floor(t)+1.),smoothstep(0.,1.,fract(t)));}"
@@ -74,11 +75,14 @@ static const char *fragment =
     "     float bands=.095*noise(2.7*v)+.075*noise(13.*v)+.03*sin(31.*v)+.055*noise(v);"
     "     wood=vec3(.79,.52,.34)-vec3(.86,.76,.62)*bands;"
     "   }"
+    "   if(timber==3) wood=vec3(214.,183.,125.)/255.;"
     "   if(n.y<.5) wood*=vec3(.56,.47,.42)*(.91+.14*p.y);"
     "   else {"
-    "     vec2 t=rot*p.xz;"
-    "     wood+=vec3(.08,.14,.23)*smoothstep(.15,.55,-t.x+.28*t.y);"
-    "     wood+=.095*smoothstep(.494,.5,max(abs(p.x),abs(p.z)));"
+    "     if(timber!=3){"
+    "       vec2 t=rot*p.xz;"
+    "       wood+=vec3(.08,.14,.23)*smoothstep(.15,.55,-t.x+.28*t.y);"
+    "       wood+=.095*smoothstep(.494,.5,max(abs(p.x),abs(p.z)));"
+    "     }"
     "     vec2 halfGrid=gridExtent;"
     "     vec2 d=abs(fract(q+halfGrid+.5)-.5);"
     "     float line=max(min(d.x,d.y),max(abs(q.x)-halfGrid.x,abs(q.y)-halfGrid.y));"
@@ -119,13 +123,13 @@ static const char *fragment =
     "       if(code==0) continue;"
     "       vec2 shift=(vec2(code&31,code>>5)-16.)*.01;"
     "       float r=length(offsetCell-vec2(pos)-shift)/1.56;"
-    "       light*=1.-.82*(1.-smoothstep(.145,.50,r));"
+    "       light*=1.-shadow*(1.-smoothstep(.145,.50,r));"
     "     }"
     "     wood=mix(vec3(.068,.038,.018),wood,light);"
     "   }"
     "   color=vec4(wood,1.);"
     " } else {"
-    "   vec3 normal=normalize(n*vec3(1.,2.15,1.));"
+    "   vec3 normal=normalize(n*vec3(1.,aspect,1.));"
     "   normal.xz=rot*normal.xz;"
     "   float diffuse=max(0.,dot(normal,normalize(vec3(-.92,.76,-.22))));"
     "   float highlight=max(0.,dot(normal,normalize(vec3(-.66,1.,.04))));"
@@ -176,6 +180,8 @@ EMSCRIPTEN_KEEPALIVE signed char *initialize(void) {
     surface = LoadShaderFromMemory(vertex,fragment);
     if (!surface.id || surface.id == rlGetShaderIdDefault()) return NULL;
     markerLoc = GetShaderLocation(surface,"marker");
+    shadowLoc = GetShaderLocation(surface,"shadow");
+    aspectLoc = GetShaderLocation(surface,"aspect");
     timberLoc = GetShaderLocation(surface,"timber");
     kindLoc = GetShaderLocation(surface,"kind");
     lightLoc = GetShaderLocation(surface,"turn");
@@ -195,7 +201,8 @@ static void draw(Model m, Vector3 pos, Vector3 scale, int kind) {
 
 EMSCRIPTEN_KEEPALIVE void render(int w, int h, int pixelsX, int pixelsY, float margin, float tilt,
                                 float angle, float distance, float depth, float span,
-                                float height, float origin, int last, int tone, int timber) {
+                                float height, float origin, int last, int tone, int timber,
+                                float shadow, float thickness) {
     if (w<2 || h<2 || w>19 || h>19) return;
     float width=w-1+2*margin, length=h-1+2*margin;
     Vector3 eye={0,distance*cosf(tilt),distance*sinf(tilt)};
@@ -206,6 +213,9 @@ EMSCRIPTEN_KEEPALIVE void render(int w, int h, int pixelsX, int pixelsY, float m
     rlSetMatrixModelview(MatrixMultiply(MatrixRotateY(-angle),view));
     rlClearColor(0,0,0,0);
     rlClearScreenBuffers();
+    float radius=thickness/2, aspect=.485f/radius;
+    SetShaderValue(surface,shadowLoc,&shadow,SHADER_UNIFORM_FLOAT);
+    SetShaderValue(surface,aspectLoc,&aspect,SHADER_UNIFORM_FLOAT);
     SetShaderValue(surface,timberLoc,&timber,SHADER_UNIFORM_INT);
     SetShaderValue(surface,sizeLoc,(float[]){width,length},SHADER_UNIFORM_VEC2);
     SetShaderValue(surface,gridLoc,(float[]){(w-1)*.5f,(h-1)*.5f},SHADER_UNIFORM_VEC2);
@@ -226,6 +236,6 @@ EMSCRIPTEN_KEEPALIVE void render(int w, int h, int pixelsX, int pixelsY, float m
         float x=i%w-(w-1)*.5f, z=i/w-(h-1)*.5f;
         x+=offsets[2*i]*.01f;
         z+=offsets[2*i+1]*.01f;
-        draw(stone,(Vector3){x,.185f,z},(Vector3){.485f,.212f,.485f},cells[i]*(i==last ? 3 : 1));
+        draw(stone,(Vector3){x,radius,z},(Vector3){.485f,radius,.485f},cells[i]*(i==last ? 3 : 1));
     }
 }

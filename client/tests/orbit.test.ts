@@ -15,3 +15,13 @@ test("orbit preserves click targets throughout the board and keeps the grid visi
     }
   }
 });
+
+test("the first degree of tilt keeps the board at top-view size", () => {
+  for (const width of [19.05, 20.64]) {
+    const top = camera({ angle: 0, tilt: 0 }, width);
+    const tilted = camera({ angle: 0, tilt: Math.PI / 180 }, width);
+    assert.ok(Math.abs(tilted.span / top.span - 1) < .002);
+    const near = tilted.project(width / 2, width / 2);
+    assert.ok(near.x <= 1 && near.x > .999);
+  }
+});

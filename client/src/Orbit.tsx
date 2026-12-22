@@ -3,7 +3,9 @@ type View = { angle: number; tilt: number };
 // Camera and inverse projection from go-reviewer-demos, in grid units.
 export function camera({ angle, tilt }: View, width: number) {
   const c = Math.cos(angle), s = Math.sin(angle), ct = Math.cos(tilt), st = Math.sin(tilt);
-  const depth = width * .067, distance = angle || tilt ? width * 1.78 : 100;
+  // Ease into perspective so raised stones stay inside the narrow top-view border.
+  const perspective = Math.min(1, Math.abs(st) * 2);
+  const depth = width * .067, distance = 100 + (width * 1.78 - 100) * perspective;
   let half = 0, near = 0, far = 0;
   for (const x of [-width/2, width/2]) for (const z of [-width/2, width/2]) {
     const along = x*s + z*c;
@@ -14,7 +16,8 @@ export function camera({ angle, tilt }: View, width: number) {
       far = Math.max(far, (along*ct - y*st)*k);
     }
   }
-  const span = angle || tilt ? 1.065 * Math.max(2*half, far-near) : width;
+  // Fit the block continuously, leaving clearance for stones as the side comes into view.
+  const span = Math.max(2*half, far-near) * (1 + .065 * st * st);
   const origin = (span-near-far)/2;
   return { angle, tilt, distance, depth, span, origin, border: (width-18)/2,
     project(x: number, z: number, y = 0) {

@@ -131,7 +131,6 @@ const BoardStones = memo(function BoardStones({ stones, offsets }: { stones: num
 
 export function BoardView({
   board,
-  use3D = true,
   onCoordinates,
   state,
   coordinates = false,
@@ -141,12 +140,16 @@ export function BoardView({
   state: UIState;
   onCoordinates: (value: boolean) => void;
   board?: Board;
-  use3D?: boolean;
   coordinates?: boolean;
   hover: (p: number | null) => void;
   play: (p: number) => void;
 }) {
   const appearance = useAppearance();
+  const use3D = appearance.mode === 3;
+  const wood = woods[appearance.wood]!;
+  // A stone spans .97 grid units and represents a 22 mm diameter.
+  const thickness = appearance.height * .97 / 22;
+  const shadow = appearance.shadow / 100;
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 32));
   // The live board mutates in place. Undo and review must follow the displayed position.
   const offsets = useMemo(() => appearance.fuzzy && board ? stoneOffsets(board, seed) : undefined,
@@ -196,7 +199,7 @@ export function BoardView({
   const last = s.last_move;
   const marker =
     !counted && last && last[1] !== null && last[2] !== null
-      ? position(last[2] * size + last[1], .39)
+      ? position(last[2] * size + last[1], thickness)
       : null;
   const clock = s.clocks[s.turn];
   const reading = clock && clockReading(
@@ -274,7 +277,7 @@ export function BoardView({
             dy={1.6}
             stdDeviation={1.1}
             floodColor="#21190c"
-            floodOpacity={0.38}
+            floodOpacity={shadow * .38 / .82}
           />
         </filter>
       </defs>
@@ -284,10 +287,12 @@ export function BoardView({
         y={inset}
         width={width}
         height={width}
-        fill={solid ? "transparent" : woods[appearance.wood]!.color}
+        fill={solid ? "transparent" : wood.color}
       />
+      {!solid && wood.texture && <image href={wood.texture} x={inset} y={inset}
+        width={width} height={width} pointerEvents="none" />}
       {/* The shader bakes its label atlas during initialization. */}
-      {use3D && <Board3D offsets={offsets} key={coordinates ? "labels" : "plain"} coordinates={coordinates}
+      {use3D && <Board3D shadow={shadow} thickness={thickness} offsets={offsets} key={coordinates ? "labels" : "plain"} coordinates={coordinates}
         stones={s.stones} inset={inset} width={width} ready={ready} wood={appearance.wood}
         view={view} last={marker && last && !state.review?.variation && countdown === null
           ? last[2]! * size + last[1]! : -1} />}
@@ -336,7 +341,7 @@ export function BoardView({
 
       <g pointerEvents="none">
         {Object.entries(state.review?.moveNumbers ?? {}).map(([point, number]) => {
-          const { cx, cy } = position(Number(point), .39);
+          const { cx, cy } = position(Number(point), thickness);
           return <text key={point} className="variation-number"
             x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
             fill={s.stones[Number(point)] === 1 ? "#fff" : "#000"}>{number}</text>;
@@ -366,7 +371,7 @@ export function BoardView({
           if (!color || (estimate?.stones ?? s.stones)[p] === color)
             return null;
           const side = step * 0.28,
-            { cx, cy } = position(p, s.stones[p] ? .39 : 0);
+            { cx, cy } = position(p, s.stones[p] ? thickness : 0);
           return (
             <rect
               key={p}
