@@ -463,6 +463,16 @@ button.player-name { text-align: left; }
 .fox-games p, .fox-games a { font-size: 14px; line-height: 1.5; }
 .fox-games input { flex: 1; min-width: 0; padding: 10px; }
 .fox-games button { width: auto; padding: 10px; }
-.fox-games iframe { width: 100%; height: 72dvh; border: 0; background: white; }
 .my-games { max-height: 36vh; overflow-y: auto; margin-bottom: 20px; }
 .my-games .button { width: 100%; display: flex; justify-content: space-between; gap: 12px; text-align: left; }
+.game-feeds, .feed-status { display: flex; align-items: center; gap: 6px; }
+.game-feeds .button { flex: 1; white-space: nowrap; padding-inline: 5px; }
+.game-feeds .button[aria-pressed=true] { background: #efc589; color: #242424; }
+.feed-status { justify-content: space-between; margin-block: 8px; }
+.recent-games { max-height: 54dvh; overflow-y: auto; margin-bottom: 18px; }
+.recent-games .button {
+  box-sizing: border-box; display: flex; width: 100%; text-align: left; text-decoration: none;
+  padding: 12px; margin-bottom: 4px; flex-wrap: wrap; gap: 6px 16px;
+  justify-content: space-between; font-size: 15px; overflow-wrap: anywhere;
+}
+.recent-games small { color: #ccc; font-size: 13px; }

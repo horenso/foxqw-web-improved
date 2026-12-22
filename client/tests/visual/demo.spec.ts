@@ -58,6 +58,10 @@ test("the Fox viewer follows unfinished records until a result arrives", async (
 test("signed-out game URLs stay at login without fetching records", async ({ page }) => {
   let requests = 0;
   await page.route("**/YHWQFetchChess?*", route => { requests++; return route.abort(); });
+  await page.route("**/YHWQFetchChessList?*", route => { requests++; return route.abort(); });
+  await page.goto("/?games");
+  await expect(page.locator("#login-form")).toBeVisible();
+  await expect(page.locator(".recent-games")).toHaveCount(0);
   await page.goto("/?games=123");
   await expect(page.locator("#login-form")).toBeVisible();
   await expect(page.getByRole("button", { name: "Browse Fox games" })).toHaveCount(0);
@@ -66,15 +70,30 @@ test("signed-out game URLs stay at login without fetching records", async ({ pag
 });
 
 test("signed-in players browse their own history and return without logging in again", async ({ page }) => {
-  await page.route("**/qipu.html", route => route.fulfill({ body: "Records" }));
+  await page.route("**/YHWQFetchChessList?*", route => route.fulfill({ json: { result: 0, chesslist: [] } }));
   await page.route("**/YHWQFetchChess?*", route => route.fulfill({
     json: { result: 0, chess: "(;SZ[19]RE[B+R];B[dd];W[pp])" },
   }));
   await page.goto("/?dev-screen=matchmaking");
   await page.getByRole("button", { name: "Browse Fox games" }).click();
+  await page.getByRole("button", { name: "My games" }).click();
   await page.locator(".my-games button").first().click();
   await expect(page.getByText(/Move 2 · B\+R/)).toBeVisible();
   await page.getByText("All games").click();
   await page.getByText("Back to matchmaking").click();
   await expect(page.getByRole("button", { name: "Browse Fox games" })).toBeVisible();
+});
+
+test("signed-in players can switch between completed Fox feeds", async ({ page }) => {
+  await page.route("**/YHWQFetchChessList?*", route => {
+    const high = new URL(route.request().url()).searchParams.get("type") === "2";
+    const game = { chessid: "1797930282010001653", boardsize: high ? 19 : 13, winner: 1,
+      blacknick: "Black", whitenick: "White", blackdan: 20, whitedan: 21, movenum: 110, gameendtime: "1700000000" };
+    return route.fulfill({ json: { result: 0, chesslist: [game, { ...game, chessid: "123", winner: 0 }] } });
+  });
+  await page.goto("/?dev-screen=matchmaking&games");
+  await expect(page.locator(".recent-games button")).toHaveText(/19×19/);
+  await page.getByRole("button", { name: "All ranks" }).click();
+  await expect(page.locator(".recent-games a")).toHaveAttribute("href", /chessid=1797930282010001653&boardsize=13/);
+  await expect(page.locator(".recent-games button")).toHaveCount(0);
 });

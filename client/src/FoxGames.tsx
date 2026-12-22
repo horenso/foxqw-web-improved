@@ -5,7 +5,7 @@ import type { HistoryGame } from "./player-history";
 import { browseGames, reviewPath } from "./routes";
 import { fetchGameSgf, parseSgf } from "./sgf";
 
-const catalog = "https://www.foxwq.com/qipu.html";
+import { RecentGames } from "./RecentGames";
 
 function MyGames({ session }: { session: Session }) {
   const [games, setGames] = useState<HistoryGame[]>();
@@ -36,6 +36,10 @@ function MyGames({ session }: { session: Session }) {
 }
 
 export function FoxGames({ session, id }: { session: Session; id: string }) {
+  const [feed, setFeed] = useState<1 | 2 | 3>(() => {
+    const value = history.state?.foxFeed;
+    return value === 1 || value === 3 ? value : 2;
+  });
   const [error, setError] = useState("");
   const [record, setRecord] = useState<ReturnType<typeof parseSgf>>();
   useEffect(() => {
@@ -74,7 +78,14 @@ export function FoxGames({ session, id }: { session: Session; id: string }) {
     <header><h1>Fox games</h1><button className="button" onClick={() => browseGames(null)}>Back to matchmaking</button></header>
     {error && <p role="alert">{error}</p>}
     {id ? <p>{!error && "Loading game… "}<button className="button" onClick={() => browseGames()}>Back to games</button></p> : <>
-      <MyGames session={session} />
+      <nav className="game-feeds" aria-label="Game lists">
+        {([2, 3, 1] as const).map(value => <button key={value} className="button"
+          aria-pressed={feed === value} onClick={() => {
+            history.replaceState({ ...history.state, foxFeed: value }, "");
+            setFeed(value);
+          }}>{["", "My games", "High ranks", "All ranks"][value]}</button>)}
+      </nav>
+      {feed === 1 ? <MyGames session={session} /> : <RecentGames key={feed} category={feed} />}
       <form onDragOver={event => event.preventDefault()} onDrop={event => {
         event.preventDefault();
         const link = event.dataTransfer?.getData("text/uri-list").split("\n").find(line => !line.startsWith("#"));
@@ -89,9 +100,6 @@ export function FoxGames({ session, id }: { session: Session; id: string }) {
       </form>
       <p>Drag or paste a Fox game link into the field above to open it in 2D or 3D.
         Records without a result are checked every 30 seconds. Fox may publish moves only after play ends.</p>
-      <h2>Latest records <a target="_blank" rel="noopener noreferrer" href={catalog}>Open on Fox ↗</a></h2>
-      <iframe title="Fox tournament records" src={catalog} referrerPolicy="no-referrer"
-        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" />
     </>}
   </section>;
 }
