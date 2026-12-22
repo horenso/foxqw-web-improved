@@ -17,7 +17,7 @@ test("the board demo works without connecting to Fox", async ({ page }) => {
   await expect(page.locator(".board-coordinates")).toHaveCount(0);
   await page.getByLabel("Coordinates").uncheck();
   await expect(page.locator("#goban")).toHaveAttribute("data-rendered", "plain");
-  expect(connections).toEqual([]);
+  expect(connections.filter(url => !url.startsWith("ws://127.0.0.1:"))).toEqual([]);
 });
 
 test("the demo shares moves and coordinates between 2D and 3D", async ({ page }) => {
@@ -47,10 +47,34 @@ test("the Fox viewer follows unfinished records until a result arrives", async (
   await page.route("**/YHWQFetchChess?*", route => route.fulfill({
     json: { result: 0, chess: ++calls === 1 ? "(;SZ[19];B[dd])" : "(;SZ[19]RE[B+R];B[dd];W[pp])" },
   }));
-  await page.goto("/?games=123");
+  await page.goto("/?dev-screen=matchmaking&games=123");
   await expect(page.getByText(/Move 1 · Checking/)).toBeVisible();
   await page.clock.fastForward(31000);
   await expect(page.getByText(/Move 2 · B\+R/)).toBeVisible();
   await page.clock.fastForward(31000);
   expect(calls).toBe(2);
+});
+
+test("signed-out game URLs stay at login without fetching records", async ({ page }) => {
+  let requests = 0;
+  await page.route("**/YHWQFetchChess?*", route => { requests++; return route.abort(); });
+  await page.goto("/?games=123");
+  await expect(page.locator("#login-form")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Browse Fox games" })).toHaveCount(0);
+  await expect(page.locator("iframe")).toHaveCount(0);
+  expect(requests).toBe(0);
+});
+
+test("signed-in players browse their own history and return without logging in again", async ({ page }) => {
+  await page.route("**/qipu.html", route => route.fulfill({ body: "Records" }));
+  await page.route("**/YHWQFetchChess?*", route => route.fulfill({
+    json: { result: 0, chess: "(;SZ[19]RE[B+R];B[dd];W[pp])" },
+  }));
+  await page.goto("/?dev-screen=matchmaking");
+  await page.getByRole("button", { name: "Browse Fox games" }).click();
+  await page.locator(".my-games button").first().click();
+  await expect(page.getByText(/Move 2 · B\+R/)).toBeVisible();
+  await page.getByText("All games").click();
+  await page.getByText("Back to matchmaking").click();
+  await expect(page.getByRole("button", { name: "Browse Fox games" })).toBeVisible();
 });

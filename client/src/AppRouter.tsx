@@ -1,3 +1,4 @@
+import { FoxGames } from "./FoxGames";
 import { useEffect, useState, useSyncExternalStore } from 'preact/compat';
 import { App } from './Application';
 import { useRecordedGame } from './RecordedGame';
@@ -6,7 +7,11 @@ import { recordedGameId, type ReviewPlayers } from './routes';
 
 const subscribe = (listener: () => void) => {
   window.addEventListener('popstate', listener);
-  return () => window.removeEventListener('popstate', listener);
+  window.addEventListener('gameschange', listener);
+  return () => {
+    window.removeEventListener('popstate', listener);
+    window.removeEventListener('gameschange', listener);
+  };
 };
 const noSubscription = () => () => {};
 
@@ -42,10 +47,13 @@ function useLiveController(initializeController: InitializeController, enabled: 
 
 export function AppRouter({ initializeController }: { initializeController: InitializeController }) {
   const path = useSyncExternalStore(subscribe, () => location.pathname);
+  const games = useSyncExternalStore(subscribe, () => new URLSearchParams(location.search).get("games"));
   const id = recordedGameId(path);
   const live = useLiveController(initializeController, !id);
   const canLoadPlayerInfo = useSyncExternalStore(live?.subscribe ?? noSubscription,
     () => live?.session.canLoadPlayerInfo ?? false);
+  const viewerUid = useSyncExternalStore(live?.subscribe ?? noSubscription, () =>
+    live?.session.phase === "ready" && live.session.canLoadPlayerInfo ? live.session.uid : 0);
   // Start both cards as soon as the history entry supplies IDs, alongside the SGF load.
   const players: ReviewPlayers | undefined = id ? history.state?.reviewPlayers : undefined;
   const black = players?.[1], white = players?.[2];
@@ -61,6 +69,9 @@ export function AppRouter({ initializeController }: { initializeController: Init
   const controller = id ? record.controller ?? live : live;
   // The history entry supplies IDs, but only this tab's live controller can load cards.
   const reviewProfiles = live && players && record.controller ? { controller: live, players } : undefined;
+  if (!id && live && viewerUid && games !== null) {
+    return <FoxGames key={viewerUid + ":" + games} session={live.session} id={games} />;
+  }
   return controller ? <App controller={controller} recordError={id ? record.error || undefined : undefined}
     reviewProfiles={reviewProfiles} /> : null;
 }

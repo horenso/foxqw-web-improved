@@ -1,12 +1,41 @@
 import { useEffect, useState } from "preact/hooks";
 import { BoardDemo } from "./BoardDemo";
-import { appRoot, reviewPath } from "./routes";
+import type { Session } from "./session";
+import type { HistoryGame } from "./player-history";
+import { browseGames, reviewPath } from "./routes";
 import { fetchGameSgf, parseSgf } from "./sgf";
 
 const catalog = "https://www.foxwq.com/qipu.html";
 
-export function FoxGames() {
-  const id = new URLSearchParams(location.search).get("games");
+function MyGames({ session }: { session: Session }) {
+  const [games, setGames] = useState<HistoryGame[]>();
+  const [failed, setFailed] = useState(false);
+  const [revision, refresh] = useState(0);
+  useEffect(() => {
+    let current = true;
+    setFailed(false);
+    setGames(undefined);
+    session.playerInfo.history(session.uid, revision > 0).then(
+      rows => { if (current) setGames(rows); },
+      () => { if (current) setFailed(true); },
+    );
+    return () => { current = false; };
+  }, [session, revision]);
+  return <>
+    <h2>My recent games <button className="button" disabled={!games && !failed}
+      onClick={() => refresh(revision + 1)}>Refresh</button></h2>
+    {failed ? <p role="alert">Could not load your Fox history. Try Refresh.</p>
+      : !games ? <p>Loading games…</p>
+      : !games.length ? <p>No recent games found.</p>
+      : <div className="my-games">{games.map(game =>
+        <button key={game.id} className="button" onClick={() => browseGames(game.id)}>
+          <span>{game.color === "Black" ? "●" : "○"} vs {game.opponent} {game.opponentRank}</span>
+          <span>{game.result} · {new Date(game.date * 1000).toLocaleDateString()}</span>
+        </button>)}</div>}
+  </>;
+}
+
+export function FoxGames({ session, id }: { session: Session; id: string }) {
   const [error, setError] = useState("");
   const [record, setRecord] = useState<ReturnType<typeof parseSgf>>();
   useEffect(() => {
@@ -15,7 +44,7 @@ export function FoxGames() {
     let timer: number | undefined;
     async function refresh() {
       try {
-        const game = parseSgf(await fetchGameSgf(id!, controller.signal));
+        const game = parseSgf(await fetchGameSgf(id, controller.signal));
         if (controller.signal.aborted) return;
         setRecord(game);
         setError("");
@@ -36,15 +65,16 @@ export function FoxGames() {
     const game = value.match(/[?&]chessid=(\d+)(?:&|#|$)/i)?.[1] ?? value;
     try {
       reviewPath(game);
-      location.assign("?games=" + game);
+      browseGames(game);
     } catch { setError("Enter a numeric game ID or a Fox share link containing chessid."); }
   }
 
   if (id && record) return <BoardDemo record={record} gameId={id} error={error} />;
   return <section className="fox-games">
-    <header><h1>Fox games</h1><a href={appRoot}>Back to login</a></header>
+    <header><h1>Fox games</h1><button className="button" onClick={() => browseGames(null)}>Back to matchmaking</button></header>
     {error && <p role="alert">{error}</p>}
-    {id ? <p>{!error && "Loading game… "}<a href="?games">Back to games</a></p> : <>
+    {id ? <p>{!error && "Loading game… "}<button className="button" onClick={() => browseGames()}>Back to games</button></p> : <>
+      <MyGames session={session} />
       <form onDragOver={event => event.preventDefault()} onDrop={event => {
         event.preventDefault();
         const link = event.dataTransfer?.getData("text/uri-list").split("\n").find(line => !line.startsWith("#"));

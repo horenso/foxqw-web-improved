@@ -1,3 +1,4 @@
+import { browseGames } from "./routes";
 import { OrbitControls, useOrbit } from "./Orbit";
 import { faBackwardStep, faArrowLeft, faArrowRight, faForwardStep, faDownload } from "@fortawesome/free-solid-svg-icons";
 import { Icon } from "./Icon";
@@ -676,7 +677,8 @@ export function App({ controller: c, recordError, reviewProfiles }: {
           </p>
 
           {loginStep && <a className="demo-link" href="?demo">Try the 3D board</a>}
-          {loginStep && <a className="games-link" href="?games">Browse Fox games</a>}
+          {loginStep && new URLSearchParams(location.search).has("games") &&
+            <p className="login-intro">Log in to browse Fox games.</p>}
           {/* Retire the credential form after login, before game downloads. */}
           {loginStep && <form
             id="login-form"
@@ -752,6 +754,8 @@ export function App({ controller: c, recordError, reviewProfiles }: {
             </button>
           </form>}
           {loginStep && statusSeparate && status}
+          {s.phase === "ready" && c.session.canLoadPlayerInfo &&
+            <button type="button" className="button games-link" onClick={() => browseGames()}>Browse Fox games</button>}
           <div id="matchmaking" hidden={loginStep}>
             <TimeControls fields={s.matchFields} populations={s.fieldPlayers}
               selected={s.fieldId} searching={searching}

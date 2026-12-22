@@ -66,3 +66,13 @@ export function navigateTo(path: string, state: { reviewPlayers: ReviewPlayers }
   history.pushState(state, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
+
+// Keep the controller's livePath and history depth intact. A full navigation
+// would close the authenticated gateway, including while selecting a record.
+export function browseGames(id: string | null = "") {
+  const url = new URL(location.href);
+  if (id === null) url.searchParams.delete("games");
+  else url.searchParams.set("games", id);
+  history.replaceState(history.state, "", url);
+  window.dispatchEvent(new Event("gameschange"));
+}

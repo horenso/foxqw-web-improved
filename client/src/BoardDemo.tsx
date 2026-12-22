@@ -5,7 +5,7 @@ import { BoardView } from "./BoardView";
 import { Board } from "./board";
 import { Session } from "./session";
 import type { parseSgf } from "./sgf";
-import { reviewPath, appRoot } from "./routes";
+import { browseGames, navigateTo, reviewPath, appRoot } from "./routes";
 import type { UIState } from "./state";
 
 const sample = [72, 300, 60, 303, 79, 288, 287, 268, 286, 267, 248, 249, 246, 230, 229, 210, 216, 144, 145, 125];
@@ -57,11 +57,11 @@ export function BoardDemo({ record, gameId, error }: {
         <button className="button" aria-pressed={!use3D} onClick={() => selectView(false)}>2D</button>
         <button className="button" aria-pressed={use3D} onClick={() => selectView(true)}>3D</button>
       </div>
-      {record ? <a href="?games">All games</a> : <a href={appRoot}>Back to login</a>}
+      {record ? <button className="button" onClick={() => browseGames()}>All games</button> : <a href={appRoot}>Back to login</a>}
     </header>
     {record && gameId ? <>
       <p>● {record.players[1].name} · ○ {record.players[2].name}</p>
-      <p aria-live="polite">Move {board.moves.length} · {error || (record.result && record.result !== "?" ? record.result : "Checking for moves every 30s")} · <a href={reviewPath(gameId)}>Review moves</a></p>
+      <p aria-live="polite">Move {board.moves.length} · {error || (record.result && record.result !== "?" ? record.result : "Checking for moves every 30s")} · <button className="button" onClick={() => navigateTo(reviewPath(gameId))}>Review moves</button></p>
     </> : <p aria-live="polite">{board.turn === 1 ? "Black" : "White"} to play · {orbit.solid && orbit.active ? "Drag the board to rotate and tilt." : "Tap an intersection to place a stone."}</p>}
     <BoardView offsets={offsets} use3D={use3D} orbit={orbit} state={state} hover={hover} coordinates={coordinates}
       play={point => { hover(null); setMoves([...moves, point]); }} />
