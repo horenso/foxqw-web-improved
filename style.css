@@ -441,3 +441,9 @@ button.player-name { text-align: left; }
 .board-demo footer { margin-top: 14px; }
 .board-demo button { padding: 8px 13px; }
 .board-demo label { margin-left: auto; }
+
+.orbit-controls { display: flex; gap: 8px; grid-column: 1 / -1; }
+.orbit-controls .button { width: auto; flex: 1; min-height: 34px; white-space: nowrap; }
+.orbit-controls [aria-pressed=true] { color: #242424; background: #efc589; }
+#board.orbiting { touch-action: none; cursor: grab; }
+#board.orbiting:active { cursor: grabbing; }
