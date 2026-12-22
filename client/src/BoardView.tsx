@@ -1,4 +1,5 @@
-import { camera, type Orbit } from "./Orbit";
+import { camera } from "./Orbit";
+import { BoardSettings, useAppearance, woods } from "./BoardSettings";
 import { useMemo } from "preact/hooks";
 import { Board3D } from "./Board3D";
 import { Fragment, memo, useLayoutEffect, useRef, useState, type PointerEvent, type MouseEvent } from "preact/compat";
@@ -130,35 +131,29 @@ const BoardStones = memo(function BoardStones({ stones, offsets }: { stones: num
 export function BoardView({
   offsets,
   use3D = true,
-  orbit,
+  onCoordinates,
   state,
   coordinates = false,
   hover,
   play,
 }: {
   state: UIState;
-  orbit?: Orbit;
+  onCoordinates: (value: boolean) => void;
   offsets?: Int8Array;
   use3D?: boolean;
   coordinates?: boolean;
   hover: (p: number | null) => void;
   play: (p: number) => void;
 }) {
-  const [fallbackSolid, fallbackReady] = useState(false);
-  const solid = use3D && (orbit?.solid ?? fallbackSolid);
-  const active = solid && orbit?.active;
-  // Keep drag updates local so the player panels and game state stay idle.
-  const [moving, setMoving] = useState<Orbit["view"] | null>(null);
-  const pending = useRef<Orbit["view"] | null>(null);
-  const frame = useRef(0);
-  useLayoutEffect(() => () => cancelAnimationFrame(frame.current), []);
-  const pose = moving ?? orbit?.view;
-  const view = useMemo(() => camera(pose ?? { angle: 0, tilt: 0 },
-    coordinates ? 18 + 2 * 1.32 : width/step), [pose, coordinates]);
-  const projected = solid && !!(coordinates || view.angle || view.tilt);
+  const appearance = useAppearance();
+  const [rendered, ready] = useState(false);
+  useLayoutEffect(() => { if (!use3D) ready(false); }, [use3D]);
+  const solid = use3D && rendered;
+  const tilt = appearance.overhead ? 0 : appearance.degrees * Math.PI / 180;
+  const view = useMemo(() => camera({ angle: 0, tilt },
+    coordinates ? 18 + 2 * 1.32 : width/step), [tilt, coordinates]);
+  const projected = solid && !!(coordinates || tilt);
   const svgCoordinates = coordinates && !solid;
-  const drag = useRef<{ id: number; x: number; y: number; angle: number; tilt: number; scale: number } | null>(null);
-  const gesture = useRef(false);
   function project(cx: number, cy: number, height = 0) {
     if (!projected) return { cx, cy, scale: 1 };
     const q = view.project((cx-extent/2)/step, (cy-extent/2)/step, height);
@@ -213,6 +208,8 @@ export function BoardView({
       ? reading.seconds
       : null;
   return (
+    <>
+    <BoardSettings appearance={appearance} solid={solid} coordinates={coordinates} onCoordinates={onCoordinates} />
     <svg
       ref={svg}
       id="board"
@@ -220,41 +217,10 @@ export function BoardView({
       viewBox={`${svgCoordinates ? inset - coordinateGutter : inset} ${svgCoordinates ? inset - coordinateGutter : inset} ${svgCoordinates ? width + 2 * coordinateGutter : width} ${svgCoordinates ? width + 2 * coordinateGutter : width}`}
       // Lowercase: Preact writes the prop name verbatim, and SVG only honours tabindex.
       tabindex={-1}
-      className={active ? "orbiting" : undefined}
-      onPointerDown={e => {
-        if (!e.isPrimary || e.button !== 0 || drag.current) return;
-        gesture.current = !!(solid && orbit && (active || e.altKey));
-        if (!gesture.current) return;
-        e.preventDefault();
-        hover(null);
-        e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, angle: view.angle,
-          tilt: view.tilt, scale: Math.PI/e.currentTarget.getBoundingClientRect().width };
-      }}
-      onPointerMove={e => {
-        const d = drag.current;
-        if (d && d.id === e.pointerId) {
-          pending.current = { angle: d.angle-(e.clientX-d.x)*d.scale,
-            tilt: Math.max(0, Math.min(1.12, d.tilt-(e.clientY-d.y)*d.scale*.65)) };
-          if (!frame.current) frame.current = requestAnimationFrame(() => {
-            frame.current = 0;
-            setMoving(pending.current);
-          });
-        } else if (!active && !d) hover(playablePoint(state, pointAt(e, projected ? view : undefined)));
-      }}
-      onLostPointerCapture={e => {
-        if (drag.current?.id !== e.pointerId) return;
-        drag.current = null;
-        cancelAnimationFrame(frame.current);
-        frame.current = 0;
-        if (pending.current) orbit?.save(pending.current);
-        pending.current = null;
-        setMoving(null);
-      }}
+      onPointerMove={e => hover(playablePoint(state, pointAt(e, projected ? view : undefined)))}
       onPointerLeave={() => hover(null)}
       onPointerCancel={() => hover(null)}
       onClick={(e) => {
-        if (active || gesture.current) return;
         const point = pointAt(e, projected ? view : undefined);
         const p = playablePoint(state, point);
         if (p !== null) play(p);
@@ -313,11 +279,11 @@ export function BoardView({
         y={inset}
         width={width}
         height={width}
-        fill={solid ? "transparent" : "#d6b77d"}
+        fill={solid ? "transparent" : woods[appearance.wood]!.color}
       />
       {/* The shader bakes its label atlas during initialization. */}
       {use3D && <Board3D offsets={offsets} key={coordinates ? "labels" : "plain"} coordinates={coordinates}
-        stones={s.stones} inset={inset} width={width} ready={orbit?.ready ?? fallbackReady}
+        stones={s.stones} inset={inset} width={width} ready={ready} wood={appearance.wood}
         view={view} last={marker && last && !state.review?.variation && countdown === null
           ? last[2]! * size + last[1]! : -1} />}
       {svgCoordinates && (
@@ -412,12 +378,13 @@ export function BoardView({
         })}
       </g>
       <g className="stone-preview" opacity={0.4} pointerEvents="none">
-        {!active && preview !== null && (projected
+        {preview !== null && (projected
           ? <ellipse cx={position(preview).cx} cy={position(preview).cy}
               rx={radius*position(preview).scale} ry={radius*position(preview).scale*Math.cos(view.tilt)}
               fill={s.turn === 1 ? "#111" : "#fff"} />
           : <Stone point={preview} color={s.turn} />)}
       </g>
     </svg>
+    </>
   );
 }

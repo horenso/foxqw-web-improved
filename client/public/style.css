@@ -442,11 +442,6 @@ button.player-name { text-align: left; }
 .board-demo button { width: auto; padding: 8px 13px; }
 .board-demo label { margin-left: auto; }
 
-.orbit-controls { display: flex; gap: 8px; grid-column: 1 / -1; }
-.orbit-controls .button { width: auto; flex: 1; min-height: 34px; white-space: nowrap; }
-.orbit-controls [aria-pressed=true] { color: #242424; background: #efc589; }
-#board.orbiting { touch-action: none; cursor: grab; }
-#board.orbiting:active { cursor: grabbing; }
 
 .board-mode { display: flex; }
 .board-mode .button { width: auto; min-width: 44px; padding: 8px; }
@@ -476,3 +471,56 @@ button.player-name { text-align: left; }
   justify-content: space-between; font-size: 15px; overflow-wrap: anywhere;
 }
 .recent-games small { color: #ccc; font-size: 13px; }
+
+/* Keep the gear in the board's top gutter, clear of playable intersections. */
+.demo-surface { position: relative; }
+.board-demo > p { padding-right: 45px; }
+.board-demo > p:last-of-type { margin-bottom: 16px; }
+.board-wrap { margin-top: 42px; }
+@media (min-width: 801px) {
+  .layout { grid-template-columns: minmax(0, calc(var(--board-size) - 42px)) var(--sidebar-width); }
+}
+.board-settings {
+  position: absolute; z-index: 4; right: 0; top: -41px;
+  font: 14px/1.35 Arial, sans-serif; color: #f5f2ec;
+}
+.board-settings button {
+  color: inherit; background: #373737; border: 1px solid #595959;
+  padding: 5px 8px; border-radius: 8px; font-size: 13px;
+}
+.board-settings .gear {
+  display: grid; place-items: center; padding: 0; width: 36px; height: 36px;
+  border-radius: 50%; color: #ddd;
+}
+.board-settings .icon { width: 18px; height: 18px; margin: 0; }
+.board-settings button:enabled:hover { background: #494640; }
+.board-settings button:disabled { opacity: .5; }
+.board-settings button:is([aria-expanded=true],[aria-pressed=true]) {
+  color: #ffda9e; background: #493c2d; border-color: #efc589;
+}
+.board-options {
+  position: absolute; top: 42px; right: 4px; width: min(268px, calc(92vw - 8px));
+  box-sizing: border-box; padding: 15px; background: #272727;
+  border: 1px solid #54514c; border-radius: 13px; box-shadow: 0 8px 26px #0006;
+  display: grid; gap: 12px; accent-color: #efc589; text-align: left;
+}
+.board-options strong { font-size: 16px; }
+.board-settings label { margin: 0; }
+.angle-row, .coord-switch { display: flex; align-items: center; justify-content: space-between; }
+#board-angle { width: 100%; margin: -7px 0 0; height: 26px; cursor: pointer; touch-action: pan-y; }
+.wood-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.wood-options button { padding: 5px; }
+.wood-options span {
+  display: block; height: 32px; border-radius: 4px; margin-bottom: 5px;
+  background-image: repeating-linear-gradient(96deg, #fff2 0 1px, transparent 2px 6px, #5426041a 7px 8px);
+}
+.coord-switch { border-top: 1px solid #494949; padding-top: 12px; cursor: pointer; }
+.coord-switch input {
+  appearance: none; width: 38px; height: 22px; background: #555; border-radius: 20px;
+  padding: 3px; margin: 0; cursor: pointer;
+}
+.coord-switch input::before { content: ""; display: block; width: 16px; height: 16px; background: #fff; border-radius: 50%; }
+.coord-switch input:checked { background: #efc589; }
+.coord-switch input:checked::before { transform: translateX(16px); background: #302419; }
+/* A tap to dismiss the panel must never place a stone. */
+.board-settings:has(.board-options) + #board { pointer-events: none; }

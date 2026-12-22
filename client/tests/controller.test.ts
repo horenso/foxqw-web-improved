@@ -140,7 +140,7 @@ test("byoyomi replaces the last-move marker with contrasting seconds and restore
     const state = initial(session);
     state.frozen = true;
     const render = () => renderToStaticMarkup(createElement(BoardView, {
-      state, hover() {}, play() {},
+      state, hover() {}, play() {}, onCoordinates() {},
     }));
     const digit = () => render().match(/<text[^>]*class="byoyomi-countdown"[^>]*>(\d)<\/text>/);
     assert.equal(digit()?.[1], "9", "offline preview shows countdown despite frozen clocks");
@@ -198,7 +198,7 @@ test("counting overlay marks territory and dead stones, survives an answer, and 
       s.gameSvrProcess(op, decode(encode(fields)), decode(encode({})));
     notify(GoGameMessageID.GC_CALCULATE_CONFIRM_NOTIFY, { 1: 0, 2: 2, 5: '1112' + '0'.repeat(357), 8: 1 });
     const render = () => renderToStaticMarkup(createElement(BoardView, {
-      state: initial(s), hover() {}, play() {},
+      state: initial(s), hover() {}, play() {}, onCoordinates() {},
     }));
     const before = render();
     assert.equal((before.match(/class="territory-black"/g) ?? []).length, 2); // Empty and dead White; skip living Black.
@@ -230,7 +230,7 @@ test("opponent stone appears while the rendered estimate markers stay unchanged"
     s.estimationFetcher = async () => ({ ret: 0, board_size: 19, judge_status: '2'.repeat(361) });
     await s.estimateScore();
     const render = () => renderToStaticMarkup(createElement(BoardView, {
-      state: initial(s), hover() {}, play() {},
+      state: initial(s), hover() {}, play() {}, onCoordinates() {},
     }));
     const before = render();
     s.gameSvrProcess(GoGameMessageID.GC_SET_PIECE_NOTIFY, decode(encode({1: 10, 2: 10, 3: 3 - s.color})), decode(encode({})));
@@ -988,7 +988,7 @@ test("variation numbers follow surviving stones, and alternate continuations rep
     assert.equal(c.state.review?.variation?.moves.length, 8);
     assert.deepEqual(c.state.review?.last_move, [2, 4, 4]);
     const state = { ...c.state, session: { ...c.state.session, ...c.state.review } };
-    const svg = renderToStaticMarkup(createElement(BoardView, { state, hover() {}, play() {} }));
+    const svg = renderToStaticMarkup(createElement(BoardView, { state, hover() {}, play() {}, onCoordinates() {} }));
     assert.equal((svg.match(/class="variation-number"/g) ?? []).length, 8);
     assert.doesNotMatch(svg, /class="last-move"/);
     assert.equal(playablePoint(state, 18), 18, "replay accepts either side's legal move");

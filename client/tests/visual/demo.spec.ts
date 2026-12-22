@@ -12,6 +12,7 @@ test("the board demo works without connecting to Fox", async ({ page }) => {
   await expect(page.getByText(/Black to play/)).toBeVisible();
   await page.getByText("Reset sample").click();
   await expect(page.getByText("Undo")).toBeEnabled();
+  await page.getByRole("button", { name: "Board settings" }).click();
   await page.getByLabel("Coordinates").check();
   await expect(page.locator("#goban")).toHaveAttribute("data-rendered", "coordinates");
   await expect(page.locator(".board-coordinates")).toHaveCount(0);
@@ -23,17 +24,19 @@ test("the board demo works without connecting to Fox", async ({ page }) => {
 test("the demo shares moves and coordinates between 2D and 3D", async ({ page }) => {
   await page.goto("/?demo");
   const mode = (name: string) => page.getByRole("button", { name, exact: true });
-  await mode("Orbit").click();
+  await page.locator("#goban[data-rendered]").waitFor();
   await mode("2D").click();
   await expect(page.locator("#goban")).toHaveCount(0);
   await expect(page.locator(".board-stones .stone")).toHaveCount(20);
   await mode("Clear").click();
+  await page.getByRole("button", { name: "Board settings" }).click();
   await page.getByLabel("Coordinates").check();
+  await page.keyboard.press("Escape");
   await page.locator("#board").click();
   await expect(page.locator(".board-stones .stone")).toHaveCount(1);
   await mode("3D").click();
   await expect(page.locator("#goban")).toHaveAttribute("data-rendered", "coordinates");
-  await expect(mode("Orbit")).toBeVisible();
+  await expect(mode("Board settings")).toBeVisible();
   await expect(page.getByText(/White to play/)).toBeVisible();
   await mode("Undo").click();
   await mode("2D").click();
@@ -96,4 +99,32 @@ test("signed-in players can switch between completed Fox feeds", async ({ page }
   await page.getByRole("button", { name: "All ranks" }).click();
   await expect(page.locator(".recent-games a")).toHaveAttribute("href", /chessid=1797930282010001653&boardsize=13/);
   await expect(page.locator(".recent-games button")).toHaveCount(0);
+});
+
+test("board settings preserve tilt and wood across top view and reload", async ({ page }) => {
+  await page.goto("/?demo");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Board settings").click();
+  const angle = page.getByRole("slider");
+  await angle.fill("35");
+  await button("Walnut").click();
+  await button("Top view").click();
+  await expect(angle).toHaveValue("0");
+  await button("Restore angle").click();
+  await expect(angle).toHaveValue("35");
+  await page.reload();
+  await button("Board settings").click();
+  await expect(angle).toHaveValue("35");
+  await expect(button("Walnut")).toHaveAttribute("aria-pressed", "true");
+  const rect = (await page.locator("#board").boundingBox())!;
+  await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await expect(page.getByText(/Black to play/)).toBeVisible();
+  await expect(angle).toHaveCount(0);
+  await button("Board settings").click();
+  await page.keyboard.press("Escape");
+  await button("2D").click();
+  await button("Board settings").click();
+  await expect(angle).toHaveCount(0);
+  await button("Maple").click();
+  await expect(page.locator(".board-surface")).toHaveAttribute("fill", "#eed4aa");
 });

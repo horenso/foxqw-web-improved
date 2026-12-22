@@ -4,7 +4,8 @@ import { useLayoutEffect, useRef, useState } from "preact/compat";
 import type { Renderer } from "./board3d/board.js";
 
 // Keep the original SVG interaction and annotation layers above the WebGL surface.
-export function Board3D({ offsets, stones, inset, width, coordinates, ready, view, last }: {
+export function Board3D({ wood, offsets, stones, inset, width, coordinates, ready, view, last }: {
+  wood: number;
   offsets?: Int8Array;
   stones: number[];
   view: ReturnType<typeof camera>;
@@ -68,12 +69,12 @@ export function Board3D({ offsets, stones, inset, width, coordinates, ready, vie
     if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
     const { tilt, angle, distance, depth, span, origin, border } = view;
     engine.wasm._render(19, 19, pixels, pixels, border, tilt, angle, distance, depth,
-      span, span, origin, last, -1);
+      span, span, origin, last, -1, wood);
     if (!canvas.dataset.rendered) {
       canvas.dataset.rendered = coordinates ? "coordinates" : "plain";
       ready(true);
     }
-  }, [engine, pixels, stones, offsets, ready, view, last, coordinates]);
+  }, [engine, pixels, stones, offsets, ready, view, last, coordinates, wood]);
 
   return <foreignObject x={inset} y={inset} width={width} height={width} pointerEvents="none">
     <canvas id="goban" ref={ref} aria-hidden="true" style={{ display: "block", width: "100%", height: "100%" }} />

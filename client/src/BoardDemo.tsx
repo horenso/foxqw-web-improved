@@ -1,4 +1,4 @@
-import { OrbitControls, useOrbit } from "./Orbit";
+import { rememberedCoordinates, rememberCoordinates } from "./coordinate-preference";
 import { useMemo, useState } from "preact/hooks";
 import { stoneOffsets } from "./stone-offsets";
 import { BoardView } from "./BoardView";
@@ -17,16 +17,13 @@ export function BoardDemo({ record, gameId, error }: {
 }) {
   const [moves, setMoves] = useState(sample);
   const [preview, hover] = useState<number | null>(null);
-  const orbit = useOrbit();
   const [use3D, setUse3D] = useState(true);
   function selectView(next: boolean) {
     if (next === use3D) return;
     hover(null);
-    orbit.toggle(false);
-    orbit.ready(false);
     setUse3D(next);
   }
-  const [coordinates, showCoordinates] = useState(false);
+  const [coordinates, showCoordinates] = useState(rememberedCoordinates);
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 32));
   const [fuzzy, setFuzzy] = useState(() => {
     try { return localStorage.getItem("foxwq-web.fuzzy") === "on"; }
@@ -62,11 +59,12 @@ export function BoardDemo({ record, gameId, error }: {
     {record && gameId ? <>
       <p>● {record.players[1].name} · ○ {record.players[2].name}</p>
       <p aria-live="polite">Move {board.moves.length} · {error || (record.result && record.result !== "?" ? record.result : "Checking for moves every 30s")} · <button className="button" onClick={() => navigateTo(reviewPath(gameId))}>Review moves</button></p>
-    </> : <p aria-live="polite">{board.turn === 1 ? "Black" : "White"} to play · {orbit.solid && orbit.active ? "Drag the board to rotate and tilt." : "Tap an intersection to place a stone."}</p>}
-    <BoardView offsets={offsets} use3D={use3D} orbit={orbit} state={state} hover={hover} coordinates={coordinates}
+    </> : <p aria-live="polite">{board.turn === 1 ? "Black" : "White"} to play · Tap an intersection to place a stone.</p>}
+    <div className="demo-surface">
+    <BoardView offsets={offsets} use3D={use3D} onCoordinates={value => { showCoordinates(value); rememberCoordinates(value); }} state={state} hover={hover} coordinates={coordinates}
       play={point => { hover(null); setMoves([...moves, point]); }} />
+    </div>
     <footer>
-      {use3D && <OrbitControls orbit={orbit} />}
       {!record && <>
       <button className="button" disabled={!moves.length} onClick={() => setMoves(moves.slice(0, -1))}>Undo</button>
       <button className="button" onClick={() => setMoves([])}>Clear</button>
@@ -77,7 +75,6 @@ export function BoardDemo({ record, gameId, error }: {
         setFuzzy(enabled);
         try { localStorage.setItem("foxwq-web.fuzzy", enabled ? "on" : "off"); } catch { /* Session only. */ }
       }} /> Fuzzy stone placement</label>
-      <label><input type="checkbox" checked={coordinates} onChange={() => showCoordinates(!coordinates)} /> Coordinates</label>
     </footer>
   </section>;
 }
