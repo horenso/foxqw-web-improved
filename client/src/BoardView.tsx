@@ -125,6 +125,7 @@ const BoardStones = memo(function BoardStones({ stones }: { stones: number[] }) 
 });
 
 export function BoardView({
+  use3D = true,
   orbit,
   state,
   coordinates = false,
@@ -133,12 +134,13 @@ export function BoardView({
 }: {
   state: UIState;
   orbit?: Orbit;
+  use3D?: boolean;
   coordinates?: boolean;
   hover: (p: number | null) => void;
   play: (p: number) => void;
 }) {
   const [fallbackSolid, fallbackReady] = useState(false);
-  const solid = orbit?.solid ?? fallbackSolid;
+  const solid = use3D && (orbit?.solid ?? fallbackSolid);
   const active = solid && orbit?.active;
   // Keep drag updates local so the player panels and game state stay idle.
   const [moving, setMoving] = useState<Orbit["view"] | null>(null);
@@ -309,10 +311,10 @@ export function BoardView({
         fill={solid ? "transparent" : "#d6b77d"}
       />
       {/* The shader bakes its label atlas during initialization. */}
-      <Board3D key={coordinates ? "labels" : "plain"} coordinates={coordinates}
+      {use3D && <Board3D key={coordinates ? "labels" : "plain"} coordinates={coordinates}
         stones={s.stones} inset={inset} width={width} ready={orbit?.ready ?? fallbackReady}
         view={view} last={marker && last && !state.review?.variation && countdown === null
-          ? last[2]! * size + last[1]! : -1} />
+          ? last[2]! * size + last[1]! : -1} />}
       {svgCoordinates && (
         <g className="board-coordinates" pointerEvents="none" fill="currentColor"
           transform={`scale(${coordinateScale})`}

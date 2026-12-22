@@ -19,3 +19,24 @@ test("the board demo works without connecting to Fox", async ({ page }) => {
   await expect(page.locator("#goban")).toHaveAttribute("data-rendered", "plain");
   expect(connections).toEqual([]);
 });
+
+test("the demo shares moves and coordinates between 2D and 3D", async ({ page }) => {
+  await page.goto("/?demo");
+  const mode = (name: string) => page.getByRole("button", { name, exact: true });
+  await mode("Orbit").click();
+  await mode("2D").click();
+  await expect(page.locator("#goban")).toHaveCount(0);
+  await expect(page.locator(".board-stones .stone")).toHaveCount(20);
+  await mode("Clear").click();
+  await page.getByLabel("Coordinates").check();
+  await page.locator("#board").click();
+  await expect(page.locator(".board-stones .stone")).toHaveCount(1);
+  await mode("3D").click();
+  await expect(page.locator("#goban")).toHaveAttribute("data-rendered", "coordinates");
+  await expect(mode("Orbit")).toBeVisible();
+  await expect(page.getByText(/White to play/)).toBeVisible();
+  await mode("Undo").click();
+  await mode("2D").click();
+  await expect(page.locator(".board-coordinates text")).toHaveCount(76);
+  await expect(page.locator(".board-stones .stone")).toHaveCount(0);
+});

@@ -12,6 +12,14 @@ export function BoardDemo() {
   const [moves, setMoves] = useState(sample);
   const [preview, hover] = useState<number | null>(null);
   const orbit = useOrbit();
+  const [use3D, setUse3D] = useState(true);
+  function selectView(next: boolean) {
+    if (next === use3D) return;
+    hover(null);
+    orbit.toggle(false);
+    orbit.ready(false);
+    setUse3D(next);
+  }
   const [coordinates, showCoordinates] = useState(false);
   const initial = useMemo(() => new Session().snapshot(), []);
   const board = useMemo(() => {
@@ -30,12 +38,19 @@ export function BoardDemo() {
     form: { username: "", passwordLength: 0, remember: false },
   };
   return <section className="board-demo">
-    <header><h1>3D board demo</h1><a href={appRoot}>Back to login</a></header>
-    <p aria-live="polite">{board.turn === 1 ? "Black" : "White"} to play · {orbit.active ? "Drag the board to rotate and tilt." : "Tap an intersection to place a stone."}</p>
-    <BoardView orbit={orbit} state={state} hover={hover} coordinates={coordinates}
+    <header>
+      <h1>Board demo</h1>
+      <div className="board-mode" role="group" aria-label="Board view">
+        <button className="button" aria-pressed={!use3D} onClick={() => selectView(false)}>2D</button>
+        <button className="button" aria-pressed={use3D} onClick={() => selectView(true)}>3D</button>
+      </div>
+      <a href={appRoot}>Back to login</a>
+    </header>
+    <p aria-live="polite">{board.turn === 1 ? "Black" : "White"} to play · {orbit.solid && orbit.active ? "Drag the board to rotate and tilt." : "Tap an intersection to place a stone."}</p>
+    <BoardView use3D={use3D} orbit={orbit} state={state} hover={hover} coordinates={coordinates}
       play={point => { hover(null); setMoves([...moves, point]); }} />
     <footer>
-      <OrbitControls orbit={orbit} />
+      {use3D && <OrbitControls orbit={orbit} />}
       <button className="button" disabled={!moves.length} onClick={() => setMoves(moves.slice(0, -1))}>Undo</button>
       <button className="button" onClick={() => setMoves([])}>Clear</button>
       <button className="button" onClick={() => setMoves(sample)}>Reset sample</button>

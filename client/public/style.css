@@ -447,3 +447,9 @@ button.player-name { text-align: left; }
 .orbit-controls [aria-pressed=true] { color: #242424; background: #efc589; }
 #board.orbiting { touch-action: none; cursor: grab; }
 #board.orbiting:active { cursor: grabbing; }
+
+.board-mode { display: flex; }
+.board-mode .button { width: auto; min-width: 44px; padding: 8px; }
+.board-mode .button:first-child { border-radius: 6px 0 0 6px; }
+.board-mode .button:last-child { border-radius: 0 6px 6px 0; }
+.board-mode .button[aria-pressed=true] { background: #efc589; color: #242424; border-color: #efc589; }
