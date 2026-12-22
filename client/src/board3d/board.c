@@ -85,9 +85,10 @@ static const char *fragment =
     // Express the fragment relative to the nearest label, keeping text upright.
     "     vec2 cell=q+halfGrid;"
     "     vec2 axis=round(cell);"
-    "     bool column=cell.y<-.31 && axis.x>=0. && axis.x<=2.*halfGrid.x;"
-    "     bool row=cell.x<-.31 && axis.y>=0. && axis.y<=2.*halfGrid.y;"
-    "     vec2 anchor=column?vec2(axis.x,-.636):vec2(-.636,axis.y);"
+    "     bool column=abs(q.y)>halfGrid.y+.31 && axis.x>=0. && axis.x<=2.*halfGrid.x;"
+    "     bool row=abs(q.x)>halfGrid.x+.31 && axis.y>=0. && axis.y<=2.*halfGrid.y;"
+    "     vec2 edgeLabel=halfGrid+sign(q)*(halfGrid+.636);"
+    "     vec2 anchor=column?vec2(axis.x,edgeLabel.y):vec2(edgeLabel.x,axis.y);"
     "     vec2 glyph=rot*(cell-anchor)/.82+.5;"
     "     vec2 tile=column?vec2(axis.x,0.):vec2(2.*halfGrid.y-axis.y,1.);"
     "     if((column || row) && all(lessThan(abs(glyph-.5),vec2(.48)))){"
