@@ -1,3 +1,4 @@
+import { appRoot } from "./routes.ts";
 
 export function placementSound(captures: number) {
   if (captures >= 16) return "stone-capture-large";
@@ -83,7 +84,7 @@ export class FoxSounds {
       this.names.map(async (name) => {
         try {
           const response = await fetch(
-            `${import.meta.env?.BASE_URL ?? "/"}sounds/${name}.wav`,
+            `${appRoot}sounds/${name}.wav`,
           );
           if (response.ok) return [name, await response.arrayBuffer()] as [string, ArrayBuffer];
         } catch {

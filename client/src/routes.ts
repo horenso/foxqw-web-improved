@@ -1,4 +1,5 @@
-export const appRoot = import.meta.env?.BASE_URL ?? "/";
+const buildRoot = import.meta.env?.BASE_URL ?? "/";
+export const appRoot = buildRoot === "./" ? new URL(document.baseURI).pathname : buildRoot;
 
 // Fixed, public Feistel permutation for cosmetic diffusion, not encryption.
 // Equal halves keep both the 64-bit review and 96-bit room formats unchanged.

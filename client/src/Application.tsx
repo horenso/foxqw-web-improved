@@ -1,4 +1,5 @@
-import { browseGames } from "./routes";
+import { PROXY_URL } from "./proxy";
+import { appRoot, browseGames } from "./routes";
 import { OrbitControls, useOrbit } from "./Orbit";
 import { faBackwardStep, faArrowLeft, faArrowRight, faForwardStep, faDownload } from "@fortawesome/free-solid-svg-icons";
 import { Icon } from "./Icon";
@@ -677,6 +678,13 @@ export function App({ controller: c, recordError, reviewProfiles }: {
           </p>
 
           {loginStep && <a className="demo-link" href="?demo">Try the 3D board</a>}
+          {loginStep && location.hostname === "horenso.github.io" &&
+            PROXY_URL === "wss://proxy.foxwq.workers.dev/proxy" &&
+            <details className="login-intro">
+              <summary>Fox login requires the local version</summary>
+              <p>The Fox proxy blocks this site. <a href={appRoot + "fox-local.zip"} download>Download the local version</a>,
+                unzip it, run <code>python3 start.py</code> in that folder and open <code>http://127.0.0.1:4173/</code>.</p>
+            </details>}
           {loginStep && new URLSearchParams(location.search).has("games") &&
             <p className="login-intro">Log in to browse Fox games.</p>}
           {/* Retire the credential form after login, before game downloads. */}

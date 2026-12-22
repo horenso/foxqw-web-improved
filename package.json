@@ -8,7 +8,7 @@
     "npm": "12.2.0"
   },
   "scripts": {
-    "build:pages": "PAGES_BASE=\"${PAGES_BASE:-/foxwq-web.github.io/}\" npm run build",
+    "build:pages": "PAGES_BASE=./ npm run build && python3 client/package-local.py",
     "start": "vite --config client/vite.config.ts --host 0.0.0.0",
     "dev": "vite --config client/vite.config.ts --host 0.0.0.0",
     "build": "vite build --config client/vite.config.ts",

@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,16 @@ export default defineConfig({
       const directory = options.dir ?? 'dist';
       // GitHub Pages serves 404.html for direct archive links.
       const index = resolve(directory, 'index.html');
+      if (process.env.PAGES_BASE === './') {
+        // Resolve relative assets from the project root even on deep links.
+        const html = await readFile(index, 'utf8');
+        const base = `<script>
+          const base = document.createElement('base');
+          base.href = location.origin + (location.pathname.match(/^[/](?:foxwq-web[.]github[.]io|foxqw-web-improved)(?:[/]|$)/)?.[0] || '/').replace(/[/]?$/, '/');
+          document.head.append(base);
+        </script>`;
+        await writeFile(index, html.replace('<head>', '<head>' + base));
+      }
       await Promise.all([
         copyFile(index, resolve(directory, '404.html')),
         ...['matchmaking', 'play'].map(async route => {
