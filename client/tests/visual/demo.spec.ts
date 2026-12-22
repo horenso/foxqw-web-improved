@@ -40,3 +40,17 @@ test("the demo shares moves and coordinates between 2D and 3D", async ({ page })
   await expect(page.locator(".board-coordinates text")).toHaveCount(76);
   await expect(page.locator(".board-stones .stone")).toHaveCount(0);
 });
+
+test("the Fox viewer follows unfinished records until a result arrives", async ({ page }) => {
+  let calls = 0;
+  await page.clock.install();
+  await page.route("**/YHWQFetchChess?*", route => route.fulfill({
+    json: { result: 0, chess: ++calls === 1 ? "(;SZ[19];B[dd])" : "(;SZ[19]RE[B+R];B[dd];W[pp])" },
+  }));
+  await page.goto("/?games=123");
+  await expect(page.getByText(/Move 1 · Checking/)).toBeVisible();
+  await page.clock.fastForward(31000);
+  await expect(page.getByText(/Move 2 · B\+R/)).toBeVisible();
+  await page.clock.fastForward(31000);
+  expect(calls).toBe(2);
+});

@@ -676,6 +676,7 @@ export function App({ controller: c, recordError, reviewProfiles }: {
           </p>
 
           {loginStep && <a className="demo-link" href="?demo">Try the 3D board</a>}
+          {loginStep && <a className="games-link" href="?games">Browse Fox games</a>}
           {/* Retire the credential form after login, before game downloads. */}
           {loginStep && <form
             id="login-form"

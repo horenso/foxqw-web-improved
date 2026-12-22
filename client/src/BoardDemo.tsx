@@ -4,12 +4,17 @@ import { stoneOffsets } from "./stone-offsets";
 import { BoardView } from "./BoardView";
 import { Board } from "./board";
 import { Session } from "./session";
-import { appRoot } from "./routes";
+import type { parseSgf } from "./sgf";
+import { reviewPath, appRoot } from "./routes";
 import type { UIState } from "./state";
 
 const sample = [72, 300, 60, 303, 79, 288, 287, 268, 286, 267, 248, 249, 246, 230, 229, 210, 216, 144, 145, 125];
 
-export function BoardDemo() {
+export function BoardDemo({ record, gameId, error }: {
+  record?: ReturnType<typeof parseSgf>;
+  gameId?: string;
+  error?: string;
+}) {
   const [moves, setMoves] = useState(sample);
   const [preview, hover] = useState<number | null>(null);
   const orbit = useOrbit();
@@ -29,16 +34,17 @@ export function BoardDemo() {
   });
   const initial = useMemo(() => new Session().snapshot(), []);
   const board = useMemo(() => {
+    if (record) return record.board;
     const position = new Board();
     for (const p of moves) position.play(p % 19, Math.floor(p / 19));
     return position;
-  }, [moves]);
+  }, [moves, record]);
   const offsets = useMemo(() => fuzzy ? stoneOffsets(board, seed) : undefined, [board, seed, fuzzy]);
   const state: UIState = {
     session: {
-      ...initial, phase: "playing", gameId: "demo", color: board.turn,
+      ...initial, phase: "playing", gameId: gameId ?? "demo", spectating: !!record, color: board.turn,
       stones: board.stones, turn: board.turn, captures: board.captures,
-      moves: moves.length, last_move: board.moves.at(-1) ?? null,
+      moves: board.moves.length, last_move: board.moves.at(-1) ?? null,
       koStones: board.history.at(-1) ?? null,
     },
     preview, now: 0, frozen: true, prompt: null, focused: null, menuError: "", error: "",
@@ -46,21 +52,26 @@ export function BoardDemo() {
   };
   return <section className="board-demo">
     <header>
-      <h1>Board demo</h1>
+      <h1>{record ? "Fox game" : "Board demo"}</h1>
       <div className="board-mode" role="group" aria-label="Board view">
         <button className="button" aria-pressed={!use3D} onClick={() => selectView(false)}>2D</button>
         <button className="button" aria-pressed={use3D} onClick={() => selectView(true)}>3D</button>
       </div>
-      <a href={appRoot}>Back to login</a>
+      {record ? <a href="?games">All games</a> : <a href={appRoot}>Back to login</a>}
     </header>
-    <p aria-live="polite">{board.turn === 1 ? "Black" : "White"} to play · {orbit.solid && orbit.active ? "Drag the board to rotate and tilt." : "Tap an intersection to place a stone."}</p>
+    {record && gameId ? <>
+      <p>● {record.players[1].name} · ○ {record.players[2].name}</p>
+      <p aria-live="polite">Move {board.moves.length} · {error || (record.result && record.result !== "?" ? record.result : "Checking for moves every 30s")} · <a href={reviewPath(gameId)}>Review moves</a></p>
+    </> : <p aria-live="polite">{board.turn === 1 ? "Black" : "White"} to play · {orbit.solid && orbit.active ? "Drag the board to rotate and tilt." : "Tap an intersection to place a stone."}</p>}
     <BoardView offsets={offsets} use3D={use3D} orbit={orbit} state={state} hover={hover} coordinates={coordinates}
       play={point => { hover(null); setMoves([...moves, point]); }} />
     <footer>
       {use3D && <OrbitControls orbit={orbit} />}
+      {!record && <>
       <button className="button" disabled={!moves.length} onClick={() => setMoves(moves.slice(0, -1))}>Undo</button>
       <button className="button" onClick={() => setMoves([])}>Clear</button>
       <button className="button" onClick={() => setMoves(sample)}>Reset sample</button>
+      </>}
       <label><input type="checkbox" checked={fuzzy} onChange={event => {
         const enabled = event.currentTarget.checked;
         setFuzzy(enabled);

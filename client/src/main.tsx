@@ -1,3 +1,4 @@
+import { FoxGames } from "./FoxGames";
 import { BoardDemo } from "./BoardDemo";
 import { render } from "preact";
 import { AppRouter } from "./AppRouter";
@@ -33,6 +34,7 @@ function initializeController() {
 }
 
 render(
+  new URLSearchParams(location.search).has("games") ? <FoxGames /> :
   new URLSearchParams(location.search).has("demo") ? <BoardDemo /> : <AppRouter initializeController={initializeController} />,
   document.getElementById("root")!,
 );

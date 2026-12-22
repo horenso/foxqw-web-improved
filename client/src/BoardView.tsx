@@ -154,7 +154,7 @@ export function BoardView({
   useLayoutEffect(() => () => cancelAnimationFrame(frame.current), []);
   const pose = moving ?? orbit?.view;
   const view = useMemo(() => camera(pose ?? { angle: 0, tilt: 0 },
-    coordinates ? 18 + 2 * 29 / 31 : width/step), [pose, coordinates]);
+    coordinates ? 18 + 2 * 1.32 : width/step), [pose, coordinates]);
   const projected = solid && !!(coordinates || view.angle || view.tilt);
   const svgCoordinates = coordinates && !solid;
   const drag = useRef<{ id: number; x: number; y: number; angle: number; tilt: number; scale: number } | null>(null);

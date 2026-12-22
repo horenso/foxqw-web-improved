@@ -9,7 +9,7 @@ static signed char cells[3*19*19];
 static signed char *const offsets = cells + 19*19;
 static Model body, stone;
 static Shader surface;
-static int kindLoc, sizeLoc, lightLoc, markerLoc, occupiedLoc;
+static int kindLoc, sizeLoc, gridLoc, lightLoc, markerLoc, occupiedLoc;
 
 // Rasterize the two rows of labels once. Sampling them on the wood lets the
 // depth buffer hide the ink wherever a stone is closer to the camera.
@@ -54,7 +54,7 @@ static const char *fragment =
     "precision highp float; precision highp int; in vec2 uv; in vec3 p,n; out vec4 color;"
     "uniform sampler2D texture0;"
     "uniform vec3 marker; uniform ivec4 occupied[91];"
-    "uniform vec2 size; uniform vec2 turn; uniform int kind;"
+    "uniform vec2 gridExtent; uniform vec2 size; uniform vec2 turn; uniform int kind;"
     "float hash(float t){return fract(sin(mod(t,4096.)*73.31)*4312.21);}"
     "float noise(float t){return mix(hash(floor(t)),hash(floor(t)+1.),smoothstep(0.,1.,fract(t)));}"
     "void main(){"
@@ -70,7 +70,7 @@ static const char *fragment =
     "     vec2 t=rot*p.xz;"
     "     wood+=vec3(.08,.14,.23)*smoothstep(.15,.55,-t.x+.28*t.y);"
     "     wood+=.095*smoothstep(.494,.5,max(abs(p.x),abs(p.z)));"
-    "     vec2 halfGrid=(floor(size)-1.)*.5;"
+    "     vec2 halfGrid=gridExtent;"
     "     vec2 d=abs(fract(q+halfGrid+.5)-.5);"
     "     float line=max(min(d.x,d.y),max(abs(q.x)-halfGrid.x,abs(q.y)-halfGrid.y));"
     "     float aa=max(.023,max(fwidth(q.x),fwidth(q.y))*.75);"
@@ -88,7 +88,7 @@ static const char *fragment =
     "     vec2 axis=round(cell);"
     "     bool column=abs(q.y)>halfGrid.y+.31 && axis.x>=0. && axis.x<=2.*halfGrid.x;"
     "     bool row=abs(q.x)>halfGrid.x+.31 && axis.y>=0. && axis.y<=2.*halfGrid.y;"
-    "     vec2 edgeLabel=halfGrid+sign(q)*(halfGrid+.636);"
+    "     vec2 edgeLabel=halfGrid+sign(q)*(halfGrid+.925);"
     "     vec2 anchor=column?vec2(axis.x,edgeLabel.y):vec2(edgeLabel.x,axis.y);"
     "     vec2 glyph=rot*(cell-anchor)/.82+.5;"
     "     vec2 tile=column?vec2(axis.x,0.):vec2(2.*halfGrid.y-axis.y,1.);"
@@ -170,6 +170,7 @@ EMSCRIPTEN_KEEPALIVE signed char *initialize(void) {
     kindLoc = GetShaderLocation(surface,"kind");
     lightLoc = GetShaderLocation(surface,"turn");
     sizeLoc = GetShaderLocation(surface,"size");
+    gridLoc = GetShaderLocation(surface,"gridExtent");
     body = model(GenMeshCube(1,1,1));
     body.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = coordinateTexture();
     stone = model(GenMeshSphere(1,16,24));
@@ -196,6 +197,7 @@ EMSCRIPTEN_KEEPALIVE void render(int w, int h, int pixelsX, int pixelsY, float m
     rlClearColor(0,0,0,0);
     rlClearScreenBuffers();
     SetShaderValue(surface,sizeLoc,(float[]){width,length},SHADER_UNIFORM_VEC2);
+    SetShaderValue(surface,gridLoc,(float[]){(w-1)*.5f,(h-1)*.5f},SHADER_UNIFORM_VEC2);
     float marker[]={tone<0 ? -1.f : ((tone>>16)&255)/255.f, ((tone>>8)&255)/255.f, (tone&255)/255.f};
     SetShaderValue(surface,markerLoc,marker,SHADER_UNIFORM_VEC3);
     float c=cosf(angle), s=sinf(angle);

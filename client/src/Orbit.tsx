@@ -13,24 +13,26 @@ function restore(): View {
 }
 
 export function useOrbit() {
-  const [view, setView] = useState(restore);
+  const [saved, setView] = useState(restore);
   const [active, toggle] = useState(false);
+  const [overhead, setOverhead] = useState(false);
   const [solid, ready] = useState(false);
   function save(next: View) {
     setView(next);
+    setOverhead(false);
     try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Session only. */ }
   }
-  return { view, active, toggle, solid, ready, save };
+  return { view: overhead ? top : saved, overhead, setOverhead, active, toggle, solid, ready, save };
 }
 export type Orbit = ReturnType<typeof useOrbit>;
 
 export function OrbitControls({ orbit }: { orbit: Orbit }) {
   if (!orbit.solid) return null;
   return <div className="orbit-controls">
-    <button className="button" aria-pressed={orbit.active} onClick={() => orbit.toggle(!orbit.active)}>
+    <button className="button" aria-pressed={orbit.active} onClick={() => { orbit.setOverhead(false); orbit.toggle(!orbit.active); }}>
       {orbit.active ? "Done orbiting" : "Orbit"}
     </button>
-    <button className="button" onClick={() => { orbit.toggle(false); orbit.save(top); }}>Top view</button>
+    <button className="button" aria-pressed={orbit.overhead} onClick={() => { orbit.toggle(false); orbit.setOverhead(!orbit.overhead); }}>Top view</button>
   </div>;
 }
 

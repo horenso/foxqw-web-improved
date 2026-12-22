@@ -453,3 +453,14 @@ button.player-name { text-align: left; }
 .board-mode .button:first-child { border-radius: 6px 0 0 6px; }
 .board-mode .button:last-child { border-radius: 0 6px 6px 0; }
 .board-mode .button[aria-pressed=true] { background: #efc589; color: #242424; border-color: #efc589; }
+
+.games-link, .fox-games a { color: #efc589; text-underline-offset: 3px; }
+.games-link { display: block; margin-bottom: 16px; }
+.fox-games { width: min(94vw, 1100px); margin: 20px auto; }
+.fox-games header, .fox-games h2, .fox-games form { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fox-games h1 { font-size: 22px; }
+.fox-games h2 { font-size: 18px; }
+.fox-games p, .fox-games a { font-size: 14px; line-height: 1.5; }
+.fox-games input { flex: 1; min-width: 0; padding: 10px; }
+.fox-games button { width: auto; padding: 10px; }
+.fox-games iframe { width: 100%; height: 72dvh; border: 0; background: white; }
