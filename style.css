@@ -420,3 +420,24 @@ button.player-name { text-align: left; }
 .player-name-with-rank .player-rank { color: var(--muted-text); white-space: nowrap; }
 /* Keep the flag's 4:3 proportions as the font scales. */
 .player-flag { margin-inline-end: calc(var(--player-stone-gap) / 2); width: calc(11em / 14 * 4 / 3); height: calc(11em / 14); object-fit: contain; }
+
+.demo-link, .board-demo a { color: #efc589; text-underline-offset: 3px; }
+.demo-link { display: block; margin: 0 0 16px; }
+.board-demo {
+  width: min(94vw, max(300px, calc(100dvh - 175px)), 920px);
+  margin: 18px auto;
+  font-size: 14px;
+}
+.board-demo header, .board-demo footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.board-demo header { justify-content: space-between; }
+.board-demo h1 { margin: 0; font-size: 21px; }
+.board-demo p { color: #ccc; }
+.board-demo #board { width: 100%; }
+.board-demo footer { margin-top: 14px; }
+.board-demo button { padding: 8px 13px; }
+.board-demo label { margin-left: auto; }
