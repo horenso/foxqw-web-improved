@@ -16,7 +16,9 @@ export default defineConfig({
         const html = await readFile(index, 'utf8');
         const base = `<script>
           const base = document.createElement('base');
-          base.href = location.origin + (location.pathname.match(/^[/](?:foxwq-web[.]github[.]io|foxqw-web-improved)(?:[/]|$)/)?.[0] || '/').replace(/[/]?$/, '/');
+          const project = location.pathname.split('/')[1];
+          const onPages = location.hostname.endsWith('.github.io');
+          base.href = location.origin + (onPages && project ? '/' + project + '/' : '/');
           document.head.append(base);
         </script>`;
         await writeFile(index, html.replace('<head>', '<head>' + base));
