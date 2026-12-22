@@ -423,7 +423,7 @@ export function App({ controller: c, recordError, reviewProfiles }: {
       >
         <div hidden={showMenu} className={`layout${c.previewCoordinates || coordinates ? " has-coordinates" : ""}`}>
           <section className="board-wrap">
-            <BoardView onCoordinates={setCoordinates}
+            <BoardView board={c.displayedBoard} onCoordinates={setCoordinates}
               coordinates={c.previewCoordinates || coordinates}
               state={displayState}
               hover={(point) => {

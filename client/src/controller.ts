@@ -45,6 +45,11 @@ function download(contents: string, type: string, filename: string) {
 
 export class Controller {
   readonly session: Session;
+  private readonly reviewBoards = new WeakMap<number[], Board>();
+  get displayedBoard() {
+    const review = this.state.review;
+    return review ? this.reviewBoards.get(review.stones) : this.session.board;
+  }
   readonly sounds = new FoxSounds();
   readonly announcements = new ByoyomiAnnouncements((name: string) =>
     this.sounds.play(name),
@@ -525,6 +530,8 @@ export class Controller {
     this.session.clearEstimate();
     const followLive = this.state.session.spectating && !this.state.session.game_over &&
       !variation && board.moves.length === this.session.board.moves.length;
+    // Retain move history for visual offsets without changing review snapshots.
+    if (!followLive) this.reviewBoards.set(board.stones, board);
     this.emit({ type: "review.position", position: followLive ? null : {
       stones: board.stones,
       captures: board.captures,

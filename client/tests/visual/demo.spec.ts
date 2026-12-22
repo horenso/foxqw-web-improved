@@ -117,7 +117,7 @@ test("board settings preserve tilt and wood across top view and reload", async (
   await expect(angle).toHaveValue("35");
   await expect(button("Walnut")).toHaveAttribute("aria-pressed", "true");
   const rect = (await page.locator("#board").boundingBox())!;
-  await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height * 0.8);
   await expect(page.getByText(/Black to play/)).toBeVisible();
   await expect(angle).toHaveCount(0);
   await button("Board settings").click();
@@ -127,4 +127,26 @@ test("board settings preserve tilt and wood across top view and reload", async (
   await expect(angle).toHaveCount(0);
   await button("Maple").click();
   await expect(page.locator(".board-surface")).toHaveAttribute("fill", "#eed4aa");
+});
+
+test("fuzzy placement lives in board settings and keeps the saved layout preference", async ({ page }) => {
+  await page.goto("/?demo");
+  const gear = page.getByRole("button", { name: "Board settings" });
+  const fuzzy = page.getByLabel("Fuzzy stone placement");
+  await expect(page.locator("footer")).not.toContainText("Fuzzy stone placement");
+  await page.getByRole("button", { name: "2D" }).click();
+  const positions = () => page.locator(".board-stones .stone").evaluateAll(nodes => nodes.map(n => n.outerHTML));
+  const centered = await positions();
+  await gear.click();
+  await fuzzy.check();
+  await expect.poll(positions).not.toEqual(centered);
+  await fuzzy.uncheck();
+  await expect.poll(positions).toEqual(centered);
+  await fuzzy.check();
+  await page.reload();
+  await gear.click();
+  await expect(fuzzy).toBeChecked();
+  await page.goto("/?dev-screen=board-black");
+  await gear.click();
+  await expect(fuzzy).toBeChecked();
 });

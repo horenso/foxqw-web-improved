@@ -506,7 +506,7 @@ button.player-name { text-align: left; }
 }
 .board-options strong { font-size: 16px; }
 .board-settings label { margin: 0; }
-.angle-row, .coord-switch { display: flex; align-items: center; justify-content: space-between; }
+.angle-row, .board-switch { display: flex; align-items: center; justify-content: space-between; }
 #board-angle { width: 100%; margin: -7px 0 0; height: 26px; cursor: pointer; touch-action: pan-y; }
 .wood-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .wood-options button { padding: 5px; }
@@ -514,13 +514,13 @@ button.player-name { text-align: left; }
   display: block; height: 32px; border-radius: 4px; margin-bottom: 5px;
   background-image: repeating-linear-gradient(96deg, #fff2 0 1px, transparent 2px 6px, #5426041a 7px 8px);
 }
-.coord-switch { border-top: 1px solid #494949; padding-top: 12px; cursor: pointer; }
-.coord-switch input {
+.board-switch { border-top: 1px solid #494949; padding-top: 12px; cursor: pointer; }
+.board-switch input {
   appearance: none; width: 38px; height: 22px; background: #555; border-radius: 20px;
   padding: 3px; margin: 0; cursor: pointer;
 }
-.coord-switch input::before { content: ""; display: block; width: 16px; height: 16px; background: #fff; border-radius: 50%; }
-.coord-switch input:checked { background: #efc589; }
-.coord-switch input:checked::before { transform: translateX(16px); background: #302419; }
+.board-switch input::before { content: ""; display: block; width: 16px; height: 16px; background: #fff; border-radius: 50%; }
+.board-switch input:checked { background: #efc589; }
+.board-switch input:checked::before { transform: translateX(16px); background: #302419; }
 /* A tap to dismiss the panel must never place a stone. */
 .board-settings:has(.board-options) + #board { pointer-events: none; }

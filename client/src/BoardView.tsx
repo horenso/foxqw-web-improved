@@ -3,6 +3,7 @@ import { BoardSettings, useAppearance, woods } from "./BoardSettings";
 import { useMemo } from "preact/hooks";
 import { Board3D } from "./Board3D";
 import { Fragment, memo, useLayoutEffect, useRef, useState, type PointerEvent, type MouseEvent } from "preact/compat";
+import { stoneOffsets } from "./stone-offsets";
 import { Board } from "./board.ts";
 import { clockReading } from "./clock.ts";
 import { blocked, boardAvailable, reviewAvailable, type UIState } from "./state";
@@ -129,7 +130,7 @@ const BoardStones = memo(function BoardStones({ stones, offsets }: { stones: num
 });
 
 export function BoardView({
-  offsets,
+  board,
   use3D = true,
   onCoordinates,
   state,
@@ -139,13 +140,17 @@ export function BoardView({
 }: {
   state: UIState;
   onCoordinates: (value: boolean) => void;
-  offsets?: Int8Array;
+  board?: Board;
   use3D?: boolean;
   coordinates?: boolean;
   hover: (p: number | null) => void;
   play: (p: number) => void;
 }) {
   const appearance = useAppearance();
+  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 32));
+  // The live board mutates in place. Undo and review must follow the displayed position.
+  const offsets = useMemo(() => appearance.fuzzy && board ? stoneOffsets(board, seed) : undefined,
+    [appearance.fuzzy, board, seed, state.session.moves, state.session.stones]);
   const [rendered, ready] = useState(false);
   useLayoutEffect(() => { if (!use3D) ready(false); }, [use3D]);
   const solid = use3D && rendered;

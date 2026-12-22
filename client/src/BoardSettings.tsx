@@ -22,6 +22,15 @@ export function useAppearance() {
     const choice = stored("foxwq-web.wood");
     return Number.isInteger(choice) && woods[choice] ? choice : 0;
   });
+  const [fuzzy, setFuzzy] = useState(() => {
+    try { return localStorage.getItem("foxwq-web.fuzzy") === "on"; }
+    catch { return false; }
+  });
+  function placement(enabled: boolean) {
+    setFuzzy(enabled);
+    try { localStorage.setItem("foxwq-web.fuzzy", enabled ? "on" : "off"); }
+    catch { /* Session only. */ }
+  }
   const [overhead, setOverhead] = useState(false);
   function angle(value: number) {
     setOverhead(false);
@@ -34,7 +43,7 @@ export function useAppearance() {
     try { localStorage.setItem("foxwq-web.wood", JSON.stringify(value)); }
     catch { /* Session only. */ }
   }
-  return { degrees, angle, overhead, setOverhead, wood, material };
+  return { degrees, angle, overhead, setOverhead, wood, material, fuzzy, placement };
 }
 
 export function BoardSettings({ appearance: a, solid, coordinates, onCoordinates }: {
@@ -87,8 +96,10 @@ export function BoardSettings({ appearance: a, solid, coordinates, onCoordinates
         {woods.map(({ name, color }, i) => <button key={name} type="button" aria-pressed={a.wood === i}
           onClick={() => a.material(i)}><span style={{ backgroundColor: color }} />{name}</button>)}
       </div>
-      <label className="coord-switch">Coordinates<input type="checkbox" checked={coordinates}
+      <label className="board-switch">Coordinates<input type="checkbox" checked={coordinates}
         onChange={e => onCoordinates(e.currentTarget.checked)} /></label>
+      <label className="board-switch">Fuzzy stone placement<input type="checkbox" checked={a.fuzzy}
+        onChange={e => a.placement(e.currentTarget.checked)} /></label>
     </section>}
   </div>;
 }
