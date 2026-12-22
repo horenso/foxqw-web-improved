@@ -439,7 +439,7 @@ button.player-name { text-align: left; }
 .board-demo p { color: #ccc; }
 .board-demo #board { width: 100%; }
 .board-demo footer { margin-top: 14px; }
-.board-demo button { padding: 8px 13px; }
+.board-demo button { width: auto; padding: 8px 13px; }
 .board-demo label { margin-left: auto; }
 
 .orbit-controls { display: flex; gap: 8px; grid-column: 1 / -1; }
