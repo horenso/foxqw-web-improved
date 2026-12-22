@@ -4,13 +4,13 @@ import { useLayoutEffect, useRef, useState } from "preact/compat";
 import type { Renderer } from "./board3d/board.js";
 
 // Keep the original SVG interaction and annotation layers above the WebGL surface.
-export function Board3D({ stones, inset, width, step, ready, view, last }: {
+export function Board3D({ stones, inset, width, coordinates, ready, view, last }: {
   stones: number[];
   view: ReturnType<typeof camera>;
   last: number;
   inset: number;
   width: number;
-  step: number;
+  coordinates: boolean;
   ready: (active: boolean) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -27,37 +27,49 @@ export function Board3D({ stones, inset, width, step, ready, view, last }: {
     canvas.addEventListener("webglcontextlost", stop);
     async function initialize() {
       const { default: create } = await import("./board3d/board.js");
-      const wasm: Renderer = await create({ canvas, locateFile: () => new URL("./board3d/board.wasm", import.meta.url).href });
+      const wasm: Renderer = await create({ canvas, coordinates, locateFile: () => new URL("./board3d/board.wasm", import.meta.url).href });
       if (!active) return;
       const ptr = wasm._initialize();
       if (ptr) setEngine({ wasm, ptr });
+      else stop();
     }
     initialize().catch(error => { console.warn("3D board unavailable", error); if (active) stop(); });
     return () => {
       active = false;
       canvas.removeEventListener("webglcontextlost", stop);
+      canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
     };
-  }, [ready]);
+  }, [ready, coordinates]);
+
+  // Only measure the canvas on resize. The observer survives camera changes.
+  const [pixels, setPixels] = useState(0);
+  useLayoutEffect(() => {
+    const canvas = ref.current!;
+    const observer = new ResizeObserver(() => {
+      setPixels(Math.min(1440, Math.round(canvas.getBoundingClientRect().width * devicePixelRatio)));
+    });
+    observer.observe(canvas.closest("svg")!);
+    return () => observer.disconnect();
+  }, []);
 
   useLayoutEffect(() => {
     if (!engine) return;
-    const canvas = ref.current!;
     const { wasm, ptr } = engine;
-    const draw = () => {
-      const pixels = Math.min(2048, Math.round(canvas.getBoundingClientRect().width * devicePixelRatio));
-      if (!pixels) return;
-      if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
-      wasm.HEAP8.set(stones.map(s => s === 2 ? -1 : s), ptr);
-      const { tilt, angle, distance, depth, span, origin } = view;
-      wasm._render(19, 19, pixels, pixels, (width / step - 18) / 2, tilt, angle, distance, depth,
-        span, span, origin, last, -1);
+    wasm.HEAP8.set(stones.map(s => s === 2 ? -1 : s), ptr);
+  }, [engine, stones]);
+
+  useLayoutEffect(() => {
+    if (!engine || !pixels) return;
+    const canvas = ref.current!;
+    if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
+    const { tilt, angle, distance, depth, span, origin, border } = view;
+    engine.wasm._render(19, 19, pixels, pixels, border, tilt, angle, distance, depth,
+      span, span, origin, last, -1);
+    if (!canvas.dataset.rendered) {
+      canvas.dataset.rendered = coordinates ? "coordinates" : "plain";
       ready(true);
-    };
-    const observer = new ResizeObserver(draw);
-    observer.observe(canvas.closest("svg")!);
-    draw();
-    return () => observer.disconnect();
-  }, [engine, stones, width, step, ready, view, last]);
+    }
+  }, [engine, pixels, stones, ready, view, last, coordinates]);
 
   return <foreignObject x={inset} y={inset} width={width} height={width} pointerEvents="none">
     <canvas id="goban" ref={ref} aria-hidden="true" style={{ display: "block", width: "100%", height: "100%" }} />

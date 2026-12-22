@@ -20,7 +20,7 @@ export function useOrbit() {
     setView(next);
     try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Session only. */ }
   }
-  return { view, setView, active, toggle, solid, ready, save };
+  return { view, active, toggle, solid, ready, save };
 }
 export type Orbit = ReturnType<typeof useOrbit>;
 
@@ -50,7 +50,7 @@ export function camera({ angle, tilt }: View, width: number) {
   }
   const span = angle || tilt ? 1.065 * Math.max(2*half, far-near) : width;
   const origin = (span-near-far)/2;
-  return { angle, tilt, distance, depth, span, origin,
+  return { angle, tilt, distance, depth, span, origin, border: (width-18)/2,
     project(x: number, z: number, y = 0) {
       const along = x*s + z*c;
       const scale = distance / (distance - along*st - y*ct) / span;

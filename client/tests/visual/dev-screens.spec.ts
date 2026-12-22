@@ -50,6 +50,8 @@ for (const screen of menu) {
     await page.clock.setFixedTime('2026-10-23T12:00:00Z');
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
+    // The fixed-gutter assertions below cover the SVG fallback.
+    if (screen.coordinates) await page.route("**/board.wasm*", route => route.abort());
     await page.goto(`/?dev-screen=${screen.id}`);
     await page.locator('#dev-menu-toggle').waitFor({ state: 'visible' });
     const loginBackground = ['disconnected', 'error', 'connecting', 'authenticating', 'bootstrap', 'gateway', 'resuming'].includes(screen.phase);

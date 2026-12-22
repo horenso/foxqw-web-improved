@@ -5,5 +5,6 @@ export type Renderer = {
 };
 export default function create(options: {
   canvas: HTMLCanvasElement;
+  coordinates: boolean;
   locateFile: () => string;
 }): Promise<Renderer>;

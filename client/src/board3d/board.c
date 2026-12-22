@@ -10,10 +10,28 @@ static Model body, stone, shadow;
 static Shader surface;
 static int kindLoc, sizeLoc, lightLoc, markerLoc;
 
-// Fox renders optional coordinates in SVG. Leave the label texture blank.
+// Rasterize the two rows of labels once. Sampling them on the wood lets the
+// depth buffer hide the ink wherever a stone is closer to the camera.
+EM_JS(void, rasterizeLabels, (unsigned char *pixels, int tile), {
+    if (!Module["coordinates"]) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 32*tile;
+    canvas.height = 2*tile;
+    const ctx = canvas.getContext("2d");
+    ctx.font = "600 " + Math.round(.48*tile) + "px system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let i=0; i<19; i++) {
+        ctx.fillText("ABCDEFGHJKLMNOPQRST"[i], (i+.5)*tile, tile*.5);
+        ctx.fillText(String(i+1), (i+.5)*tile, tile*1.5);
+    }
+    HEAPU8.set(ctx.getImageData(0,0,canvas.width,canvas.height).data, pixels);
+});
+
 static Texture2D coordinateTexture(void) {
     const int tile = 64;
     Image image = GenImageColor(32*tile,2*tile,BLANK);
+    rasterizeLabels(image.data,tile);
     Texture2D texture = LoadTextureFromImage(image);
     UnloadImage(image);
     GenTextureMipmaps(&texture);

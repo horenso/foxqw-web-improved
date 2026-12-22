@@ -13,6 +13,9 @@ test("the board demo works without connecting to Fox", async ({ page }) => {
   await page.getByText("Reset sample").click();
   await expect(page.getByText("Undo")).toBeEnabled();
   await page.getByLabel("Coordinates").check();
-  await expect(page.locator(".board-coordinates")).toBeVisible();
+  await expect(page.locator("#goban")).toHaveAttribute("data-rendered", "coordinates");
+  await expect(page.locator(".board-coordinates")).toHaveCount(0);
+  await page.getByLabel("Coordinates").uncheck();
+  await expect(page.locator("#goban")).toHaveAttribute("data-rendered", "plain");
   expect(connections).toEqual([]);
 });

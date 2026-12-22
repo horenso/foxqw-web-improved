@@ -140,12 +140,20 @@ export function BoardView({
   const [fallbackSolid, fallbackReady] = useState(false);
   const solid = orbit?.solid ?? fallbackSolid;
   const active = solid && orbit?.active;
-  const view = useMemo(() => camera(orbit?.view ?? { angle: 0, tilt: 0 }, width/step), [orbit?.view]);
-  const rotated = solid && !!(view.angle || view.tilt);
+  // Keep drag updates local so the player panels and game state stay idle.
+  const [moving, setMoving] = useState<Orbit["view"] | null>(null);
+  const pending = useRef<Orbit["view"] | null>(null);
+  const frame = useRef(0);
+  useLayoutEffect(() => () => cancelAnimationFrame(frame.current), []);
+  const pose = moving ?? orbit?.view;
+  const view = useMemo(() => camera(pose ?? { angle: 0, tilt: 0 },
+    coordinates ? 18 + 2 * 29 / 31 : width/step), [pose, coordinates]);
+  const projected = solid && !!(coordinates || view.angle || view.tilt);
+  const svgCoordinates = coordinates && !solid;
   const drag = useRef<{ id: number; x: number; y: number; angle: number; tilt: number; scale: number } | null>(null);
   const gesture = useRef(false);
   function project(cx: number, cy: number, height = 0) {
-    if (!rotated) return { cx, cy, scale: 1 };
+    if (!projected) return { cx, cy, scale: 1 };
     const q = view.project((cx-extent/2)/step, (cy-extent/2)/step, height);
     return { cx: inset+q.x*width, cy: inset+q.y*width, scale: q.scale*width/step };
   }
@@ -154,13 +162,12 @@ export function BoardView({
     return project(cx, cy, height);
   }
   function label(x: number, y: number) {
-    const { cx, cy } = project(x, y);
-    return { x: cx/coordinateScale, y: cy/coordinateScale };
+    return { x: x/coordinateScale, y: y/coordinateScale };
   }
   const svg = useRef<SVGSVGElement>(null);
   const [pixelWidth, setPixelWidth] = useState(width + 2 * coordinateGutterPixels);
   useLayoutEffect(() => {
-    if (!coordinates || !svg.current) return;
+    if (!svgCoordinates || !svg.current) return;
     const board = svg.current;
     const resize = () => {
       const measured = board.getBoundingClientRect().width;
@@ -170,7 +177,7 @@ export function BoardView({
     const observer = new ResizeObserver(resize);
     observer.observe(board);
     return () => observer.disconnect();
-  }, [coordinates]);
+  }, [svgCoordinates]);
   // Cancel the board's SVG scaling so coordinate text keeps its CSS font size.
   const coordinateScale = width / (pixelWidth - 2 * coordinateGutterPixels);
   const coordinateGutter = coordinateGutterPixels * coordinateScale;
@@ -203,7 +210,7 @@ export function BoardView({
       ref={svg}
       id="board"
       xmlns="http://www.w3.org/2000/svg"
-      viewBox={`${coordinates ? inset - coordinateGutter : inset} ${coordinates ? inset - coordinateGutter : inset} ${coordinates ? width + 2 * coordinateGutter : width} ${coordinates ? width + 2 * coordinateGutter : width}`}
+      viewBox={`${svgCoordinates ? inset - coordinateGutter : inset} ${svgCoordinates ? inset - coordinateGutter : inset} ${svgCoordinates ? width + 2 * coordinateGutter : width} ${svgCoordinates ? width + 2 * coordinateGutter : width}`}
       // Lowercase: Preact writes the prop name verbatim, and SVG only honours tabindex.
       tabindex={-1}
       className={active ? "orbiting" : undefined}
@@ -220,20 +227,28 @@ export function BoardView({
       onPointerMove={e => {
         const d = drag.current;
         if (d && d.id === e.pointerId) {
-          orbit?.setView({ angle: d.angle-(e.clientX-d.x)*d.scale,
-            tilt: Math.max(0, Math.min(1.12, d.tilt-(e.clientY-d.y)*d.scale*.65)) });
-        } else if (!active && !d) hover(playablePoint(state, pointAt(e, rotated ? view : undefined)));
+          pending.current = { angle: d.angle-(e.clientX-d.x)*d.scale,
+            tilt: Math.max(0, Math.min(1.12, d.tilt-(e.clientY-d.y)*d.scale*.65)) };
+          if (!frame.current) frame.current = requestAnimationFrame(() => {
+            frame.current = 0;
+            setMoving(pending.current);
+          });
+        } else if (!active && !d) hover(playablePoint(state, pointAt(e, projected ? view : undefined)));
       }}
       onLostPointerCapture={e => {
         if (drag.current?.id !== e.pointerId) return;
         drag.current = null;
-        if (orbit) orbit.save(orbit.view);
+        cancelAnimationFrame(frame.current);
+        frame.current = 0;
+        if (pending.current) orbit?.save(pending.current);
+        pending.current = null;
+        setMoving(null);
       }}
       onPointerLeave={() => hover(null)}
       onPointerCancel={() => hover(null)}
       onClick={(e) => {
         if (active || gesture.current) return;
-        const point = pointAt(e, rotated ? view : undefined);
+        const point = pointAt(e, projected ? view : undefined);
         const p = playablePoint(state, point);
         if (p !== null) play(p);
       }}
@@ -293,10 +308,12 @@ export function BoardView({
         height={width}
         fill={solid ? "transparent" : "#d6b77d"}
       />
-      <Board3D stones={s.stones} inset={inset} width={width} step={step} ready={orbit?.ready ?? fallbackReady}
+      {/* The shader bakes its label atlas during initialization. */}
+      <Board3D key={coordinates ? "labels" : "plain"} coordinates={coordinates}
+        stones={s.stones} inset={inset} width={width} ready={orbit?.ready ?? fallbackReady}
         view={view} last={marker && last && !state.review?.variation && countdown === null
           ? last[2]! * size + last[1]! : -1} />
-      {coordinates && (
+      {svgCoordinates && (
         <g className="board-coordinates" pointerEvents="none" fill="currentColor"
           transform={`scale(${coordinateScale})`}
           textAnchor="middle" dominantBaseline="central">
@@ -315,6 +332,7 @@ export function BoardView({
         </g>
       )}
       <g display={solid ? "none" : undefined}>
+      {!solid && <>
       <g stroke="#000" strokeWidth={1}>
         {Array.from({ length: size }, (_, i) => {
           const p = margin + i * step;
@@ -335,6 +353,7 @@ export function BoardView({
         )}
       </g>
       <BoardStones stones={s.stones} />
+      </>}
       </g>
 
       <g pointerEvents="none">
@@ -386,7 +405,7 @@ export function BoardView({
         })}
       </g>
       <g className="stone-preview" opacity={0.4} pointerEvents="none">
-        {!active && preview !== null && (rotated
+        {!active && preview !== null && (projected
           ? <ellipse cx={position(preview).cx} cy={position(preview).cy}
               rx={radius*position(preview).scale} ry={radius*position(preview).scale*Math.cos(view.tilt)}
               fill={s.turn === 1 ? "#111" : "#fff"} />
