@@ -1,3 +1,5 @@
+export const appRoot = import.meta.env?.BASE_URL ?? "/";
+
 // Fixed, public Feistel permutation for cosmetic diffusion, not encryption.
 // Equal halves keep both the 64-bit review and 96-bit room formats unchanged.
 function scramble(bytes: Uint8Array, reverse = false): Uint8Array {
@@ -43,10 +45,11 @@ export function reviewPath(id: string): string {
     throw Error('invalid fox game identifier');
   const bytes = new Uint8Array(8);
   new DataView(bytes.buffer).setBigUint64(0, BigInt(id));
-  return `/game/${encodeBytes(bytes)}`;
+  return `${appRoot}game/${encodeBytes(bytes)}`;
 }
 
 export function recordedGameId(path = location.pathname) {
+  if (path.startsWith(appRoot)) path = "/" + path.slice(appRoot.length);
   const segment = /^\/game\/([^/]+)\/?$/.exec(path)?.[1];
   if (!segment) return undefined;
   const bytes = decodeBytes(segment, 8);
@@ -54,7 +57,7 @@ export function recordedGameId(path = location.pathname) {
   return bytes ? new DataView(bytes.buffer).getBigUint64(0).toString() : 'invalid';
 }
 
-export const livePaths = ['/', '/matchmaking', '/play'] as const;
+export const livePaths = [appRoot, appRoot + "matchmaking", appRoot + "play"] as const;
 
 export type ReviewPlayers = Partial<Record<number, number>>;
 

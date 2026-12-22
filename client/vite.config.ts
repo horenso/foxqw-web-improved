@@ -29,7 +29,7 @@ export default defineConfig({
     entryFileNames: 'assets/[name]-[hash].js',
   } } },
   root: import.meta.dirname,
-  base: "/",
+  base: process.env.PAGES_BASE || "/",
   envDir: fileURLToPath(new URL('../', import.meta.url)),
   define: {
     __CLIENT_BUILD__: JSON.stringify({ gitSha: resolveBuildSha() })

@@ -8,6 +8,7 @@
     "npm": "12.2.0"
   },
   "scripts": {
+    "build:pages": "PAGES_BASE=/foxwq-web-improved/ npm run build",
     "start": "vite --config client/vite.config.ts --host 0.0.0.0",
     "dev": "vite --config client/vite.config.ts --host 0.0.0.0",
     "build": "vite build --config client/vite.config.ts",

@@ -1,3 +1,4 @@
+import { Board3D } from "./Board3D";
 import { Fragment, memo, useLayoutEffect, useRef, useState, type PointerEvent, type MouseEvent } from "preact/compat";
 import { Board } from "./board.ts";
 import { clockReading } from "./clock.ts";
@@ -126,6 +127,7 @@ export function BoardView({
   hover: (p: number | null) => void;
   play: (p: number) => void;
 }) {
+  const [solid, setSolid] = useState(false);
   const svg = useRef<SVGSVGElement>(null);
   const [pixelWidth, setPixelWidth] = useState(width + 2 * coordinateGutterPixels);
   useLayoutEffect(() => {
@@ -257,6 +259,7 @@ export function BoardView({
           })}
         </g>
       )}
+      <g display={solid ? "none" : undefined}>
       <g stroke="#000" strokeWidth={1}>
         {Array.from({ length: size }, (_, i) => {
           const p = margin + i * step;
@@ -277,6 +280,8 @@ export function BoardView({
         )}
       </g>
       <BoardStones stones={s.stones} />
+      </g>
+      <Board3D stones={s.stones} inset={inset} width={width} step={step} ready={setSolid} />
       <g pointerEvents="none">
         {Object.entries(state.review?.moveNumbers ?? {}).map(([point, number]) => {
           const { cx, cy } = location(Number(point));

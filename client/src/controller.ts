@@ -168,7 +168,7 @@ export class Controller {
     const params = new URLSearchParams(location.search);
     params.delete('move');
     params.delete('variation');
-    navigateTo('/' + (params.size ? '?' + params : ''));
+    navigateTo(livePaths[0] + (params.size ? '?' + params : ''));
   }
   private async resolveDesktopArchive(session: SessionState, signal: AbortSignal): Promise<string | undefined> {
     const black = session.players[1]?.id, white = session.players[2]?.id;
