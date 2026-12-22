@@ -6,9 +6,9 @@
 #include "rlgl.h"
 
 static signed char cells[19*19];
-static Model body, stone, shadow;
+static Model body, stone;
 static Shader surface;
-static int kindLoc, sizeLoc, lightLoc, markerLoc;
+static int kindLoc, sizeLoc, lightLoc, markerLoc, occupiedLoc;
 
 // Rasterize the two rows of labels once. Sampling them on the wood lets the
 // depth buffer hide the ink wherever a stone is closer to the camera.
@@ -50,9 +50,9 @@ static const char *vertex =
 // antialiased independently of board size.
 static const char *fragment =
     "#version 300 es\n"
-    "precision highp float; in vec2 uv; in vec3 p,n; out vec4 color;"
+    "precision highp float; precision highp int; in vec2 uv; in vec3 p,n; out vec4 color;"
     "uniform sampler2D texture0;"
-    "uniform vec3 marker;"
+    "uniform vec3 marker; uniform int occupied[19];"
     "uniform vec2 size; uniform vec2 turn; uniform int kind;"
     "float hash(float t){return fract(sin(mod(t,4096.)*73.31)*4312.21);}"
     "float noise(float t){return mix(hash(floor(t)),hash(floor(t)+1.),smoothstep(0.,1.,fract(t)));}"
@@ -94,11 +94,22 @@ static const char *fragment =
     "       float alpha=textureLod(texture0,(tile+glyph)/vec2(32.,2.),clamp(log2(aa*80.),0.,3.)).a;"
     "       wood=mix(wood,vec3(.19,.12,.064),alpha);"
     "     }"
+    // Each soft shadow has radius .78 grid units, so only the four corners
+    // of the light-offset cell can contribute. Blend on the wood itself to
+    // avoid depth conflicts between the board and translucent shadow planes.
+    "     vec2 offsetCell=cell-transpose(rot)*vec2(.14,.055);"
+    "     ivec2 baseCell=ivec2(floor(offsetCell));"
+    "     float light=1.;"
+    "     for(int j=0;j<2;j++) for(int i=0;i<2;i++){"
+    "       ivec2 pos=baseCell+ivec2(i,j);"
+    "       if(any(lessThan(pos,ivec2(0))) || any(greaterThanEqual(pos,ivec2(19)))) continue;"
+    "       if((occupied[pos.y] & (1<<pos.x))==0) continue;"
+    "       float r=length(offsetCell-vec2(pos))/1.56;"
+    "       light*=1.-.82*(1.-smoothstep(.145,.50,r));"
+    "     }"
+    "     wood=mix(vec3(.068,.038,.018),wood,light);"
     "   }"
     "   color=vec4(wood,1.);"
-    " } else if(kind==2){"
-    "   float r=length(uv-.5);"
-    "   color=vec4(.068,.038,.018,.82*(1.-smoothstep(.145,.50,r)));"
     " } else {"
     "   vec3 normal=normalize(n*vec3(1.,2.15,1.));"
     "   normal.xz=rot*normal.xz;"
@@ -157,7 +168,7 @@ EMSCRIPTEN_KEEPALIVE signed char *initialize(void) {
     body = model(GenMeshCube(1,1,1));
     body.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = coordinateTexture();
     stone = model(GenMeshSphere(1,16,24));
-    shadow = model(GenMeshPlane(1,1,1,1));
+    occupiedLoc = GetShaderLocation(surface,"occupied[0]");
     return cells;
 }
 
@@ -184,11 +195,16 @@ EMSCRIPTEN_KEEPALIVE void render(int w, int h, int pixelsX, int pixelsY, float m
     SetShaderValue(surface,markerLoc,marker,SHADER_UNIFORM_VEC3);
     float c=cosf(angle), s=sinf(angle);
     SetShaderValue(surface,lightLoc,(float[]){c,s},SHADER_UNIFORM_VEC2);
+    // One bit per intersection, packed by row for the fragment shader.
+    int occupied[19] = {0};
+    for (int i=0;i<w*h;i++) {
+        if (cells[i]) occupied[i/w] |= 1 << (i%w);
+    }
+    SetShaderValueV(surface,occupiedLoc,occupied,SHADER_UNIFORM_INT,19);
     draw(body,(Vector3){0,-depth/2,0},(Vector3){width,depth,length},0);
     for (int i=0;i<w*h;i++) {
         if (!cells[i]) continue;
         float x=i%w-(w-1)*.5f, z=i/w-(h-1)*.5f;
-        draw(shadow,(Vector3){x+.14f*c+.055f*s,.005f,z+.055f*c-.14f*s},(Vector3){1.56f,1,1.56f},2);
         draw(stone,(Vector3){x,.185f,z},(Vector3){.485f,.212f,.485f},cells[i]*(i==last ? 3 : 1));
     }
 }
