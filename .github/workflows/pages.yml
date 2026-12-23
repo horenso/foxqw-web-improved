@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: package.json
@@ -31,23 +33,53 @@ jobs:
         env:
           CLIENT_BUILD_SHA: ${{ github.sha }}
           VITE_FOX_PROXY_URL: ${{ vars.VITE_FOX_PROXY_URL }}
-      - name: Upload the built app for GitHub Pages
-        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
+          name: site
           path: client/dist
+          if-no-files-found: error
 
-  publish-pages:
-    name: Publish GitHub Pages
+  publish:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      contents: write
       pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          ref: gh-pages
+          path: published
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: site
+          path: site
+      - name: Update the Pages branch
+        run: |
+          rsync -a --delete --exclude=.git site/ published/
+          cd published
+          touch .nojekyll
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish ${GITHUB_SHA}"
+            git push origin HEAD:gh-pages
+          fi
+      # GITHUB_TOKEN pushes alone do not trigger a Pages build.
+      - name: Request Pages build and verify the deployed entry point
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)
+          for attempt in {1..48}; do
+            if curl -fsSL --max-time 10 "$url?build=$GITHUB_SHA-$attempt" | cmp -s - site/index.html; then
+              echo "Published $GITHUB_SHA at $url"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The public site did not serve the expected build"
+          exit 1
