@@ -169,3 +169,35 @@ test("fuzzy placement lives in board settings and keeps the saved layout prefere
   await gear.click();
   await expect(fuzzy).toBeChecked();
 });
+
+test("confirm moves keeps a selection local until explicitly submitted", async ({ page }) => {
+  await page.goto("/?demo");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const board = page.locator("#board");
+  await button("Board settings").click();
+  await page.getByLabel("Confirm moves").check();
+  await button("2D").click();
+  await page.keyboard.press("Escape");
+  await button("Clear").click();
+  await board.click();
+  await page.mouse.move(0, 0);
+  await expect(page.locator(".stone-preview .stone")).toHaveCount(1);
+  await expect(page.locator(".board-stones .stone")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Selected move" })).toContainText("K10");
+  const box = (await board.boundingBox())!;
+  await board.click({ position: { x: box.width * .605, y: box.height / 2 } });
+  await expect(page.getByRole("group", { name: "Selected move" })).toContainText("M10");
+  await button("Cancel").click();
+  await expect(button("Confirm")).toHaveCount(0);
+  await expect(page.locator(".board-stones .stone")).toHaveCount(0);
+  await button("Board settings").click();
+  await button("3D").click();
+  await page.goto("/?dev-screen=board-black");
+  await page.locator("#goban[data-rendered]").waitFor();
+  await board.click();
+  await expect(page.locator("#black-player.to-play")).toBeVisible();
+  await expect(button("Confirm")).toBeVisible();
+  await button("Confirm").click();
+  await expect(page.locator("#white-player.to-play")).toBeVisible();
+  await expect(button("Confirm")).toHaveCount(0);
+});

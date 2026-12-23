@@ -195,7 +195,15 @@ export function BoardView({
     estimate = s.estimation?.phase === "result" ? s.estimation : null,
     counted = !estimate && !!s.countingResult?.ownership,
     ownership = estimate?.ownership ?? s.countingResult?.ownership;
-  const preview = playablePoint(state, state.preview);
+  const confirmMoves = appearance.confirmMoves && !state.review && !reviewAvailable(s) && !s.spectating;
+  const [selection, select] = useState<number | null>(null);
+  const selected = confirmMoves ? playablePoint(state, selection) : null;
+  // A choice belongs to one turn. Discard it on interruption, even if play resumes.
+  useLayoutEffect(() => { select(null); }, [s.gameId, s.moves, s.turn, confirmMoves]);
+  useLayoutEffect(() => {
+    if (selection !== null && selected === null) select(null);
+  }, [selection, selected]);
+  const preview = selected ?? playablePoint(state, state.preview);
   const last = s.last_move;
   const marker =
     !counted && last && last[1] !== null && last[2] !== null
@@ -231,7 +239,9 @@ export function BoardView({
       onClick={(e) => {
         const point = pointAt(e, projected ? view : undefined);
         const p = playablePoint(state, point);
-        if (p !== null) play(p);
+        if (p === null) return;
+        if (confirmMoves) select(p);
+        else play(p);
       }}
     >
       <defs>
@@ -395,6 +405,14 @@ export function BoardView({
           : <Stone point={preview} color={s.turn} />)}
       </g>
     </svg>
+    {selected !== null && <div className="move-confirmation" role="group" aria-label="Selected move">
+      <span>{"ABCDEFGHJKLMNOPQRST"[selected % size]}{size - Math.floor(selected / size)}</span>
+      <button type="button" className="button secondary" onClick={() => select(null)}>Cancel</button>
+      <button type="button" className="button" onClick={() => {
+        select(null);
+        play(selected);
+      }}>Confirm</button>
+    </div>}
     </>
   );
 }

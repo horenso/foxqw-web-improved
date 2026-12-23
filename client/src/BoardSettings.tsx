@@ -27,6 +27,12 @@ function usePreference(key: string, initial: number, min: number, max: number) {
 }
 
 export function useAppearance() {
+  const [confirmMoves, setConfirmMoves] = useState(() => stored("foxwq-web.confirmMoves") === true);
+  function changeConfirmation(enabled: boolean) {
+    setConfirmMoves(enabled);
+    try { localStorage.setItem("foxwq-web.confirmMoves", JSON.stringify(enabled)); }
+    catch { /* Session only. */ }
+  }
   const [mode, setMode] = usePreference("foxwq-web.dimension", 3, 2, 3);
   const [shadow, setShadow] = usePreference("foxwq-web.shadow", 82, 0, 100);
   const [height, setHeight] = usePreference("foxwq-web.height", 9.5, 7.5, 14.3);
@@ -59,7 +65,7 @@ export function useAppearance() {
     try { localStorage.setItem("foxwq-web.wood", JSON.stringify(value)); }
     catch { /* Session only. */ }
   }
-  return { mode, setMode, shadow, setShadow, height, setHeight, degrees, angle, overhead, setOverhead, wood, material, fuzzy, placement };
+  return { confirmMoves, changeConfirmation, mode, setMode, shadow, setShadow, height, setHeight, degrees, angle, overhead, setOverhead, wood, material, fuzzy, placement };
 }
 
 export function BoardSettings({ appearance: a, solid, coordinates, onCoordinates }: {
@@ -122,6 +128,8 @@ export function BoardSettings({ appearance: a, solid, coordinates, onCoordinates
         {woods.map(({ name, color, texture }, i) => <button key={name} type="button" aria-pressed={a.wood === i}
           onClick={() => a.material(i)}><span style={{ backgroundColor: color, backgroundImage: texture ? `url(${texture})` : "none" }} />{name}</button>)}
       </div>
+      <label className="board-switch">Confirm moves<input type="checkbox" checked={a.confirmMoves}
+        onChange={e => a.changeConfirmation(e.currentTarget.checked)} /></label>
       <label className="board-switch">Coordinates<input type="checkbox" checked={coordinates}
         onChange={e => onCoordinates(e.currentTarget.checked)} /></label>
       <label className="board-switch">Fuzzy stone placement<input type="checkbox" checked={a.fuzzy}

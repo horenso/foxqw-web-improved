@@ -522,3 +522,13 @@ button.player-name { text-align: left; }
 .board-switch input:checked::before { transform: translateX(16px); background: #302419; }
 /* A tap to dismiss the panel must never place a stone. */
 .board-settings:has(.board-options) + #board { pointer-events: none; }
+
+.move-confirmation {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.move-confirmation .button { width: auto; padding: 6px 12px; min-height: 36px; }
+.board-wrap .move-confirmation { position: absolute; top: -41px; left: 0; right: 42px; }
+.demo-surface .move-confirmation { margin-top: 10px; }
+.move-confirmation .button:last-child { background: #efc589; color: #242424; border-color: #efc589; }
+.move-confirmation .button:last-child:hover { background: #ffda9e; }
