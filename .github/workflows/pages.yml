@@ -57,7 +57,9 @@ jobs:
           path: site
       - name: Update the Pages branch
         run: |
-          rsync -a --delete --exclude=.git site/ published/
+          # A new bundle hash can change HTML without changing its size or timestamp.
+          rsync -a --checksum --delete --exclude=.git site/ published/
+          diff -qr --exclude=.git --exclude=.nojekyll site/ published/
           cd published
           touch .nojekyll
           git add -A
@@ -74,8 +76,11 @@ jobs:
         run: |
           gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
           url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)
+          entry=$(grep -oE 'assets/index-[a-zA-Z0-9_-]+[.]js' site/index.html)
+          test -f "site/$entry"
           for attempt in {1..48}; do
-            if curl -fsSL --max-time 10 "$url?build=$GITHUB_SHA-$attempt" | cmp -s - site/index.html; then
+            if curl -fsSL --max-time 10 "$url?build=$GITHUB_SHA-$attempt" | cmp -s - site/index.html &&
+               curl -fsSL --max-time 10 "$url$entry" | cmp -s - "site/$entry"; then
               echo "Published $GITHUB_SHA at $url"
               exit 0
             fi
