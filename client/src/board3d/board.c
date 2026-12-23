@@ -46,14 +46,14 @@ static const char *vertex =
     "#version 300 es\n"
     "in vec3 vertexPosition, vertexNormal; in vec2 vertexTexCoord; out vec2 uv;"
     "uniform mat4 mvp;"
-    "out vec3 p, n;"
+    "centroid out vec3 p,n;"
     "void main(){uv=vertexTexCoord; p=vertexPosition; n=vertexNormal; gl_Position=mvp*vec4(p,1.);}";
 
 // Model-space shading keeps the grain attached to the block and the ink
 // antialiased independently of board size.
 static const char *fragment =
     "#version 300 es\n"
-    "precision highp float; precision highp int; in vec2 uv; in vec3 p,n; out vec4 color;"
+    "precision highp float; precision highp int; in vec2 uv; centroid in vec3 p,n; out vec4 color;"
     "uniform sampler2D texture0;"
     "uniform vec3 eye, stoneInfo; uniform vec4 neighbors;"
     "uniform float shadow, aspect; uniform vec3 marker; uniform ivec4 occupied[91];"
@@ -66,7 +66,13 @@ static const char *fragment =
     " if(kind==0){"
     "   vec2 q=p.xz*size;"
     // Continue the long grain over the front edge into curved growth rings.
+    // Ease the change in slope at the tangent: tiny normal variations from
+    // antialiasing should not produce a dark outline on the flat surface.
     "   vec3 surfaceN=normalize(n);"
+    "   float bend=length(surfaceN.xz);"
+    "   surfaceN.xz*=smoothstep(0.,.42,bend);"
+    "   surfaceN=normalize(surfaceN);"
+    "   float face=smoothstep(.72,.995,surfaceN.y);"
     "   float depth=(.5-p.y)*size.x*.067;"
     "   float u=q.x+.084*sin(q.y*.48+q.x*.7)+.035*sin(q.y*.91+q.x)+.016*noise(q.y);"
     "   u+=.12*noise(.57*u)+.033*noise(2.1*u+.14*q.y);"
@@ -89,7 +95,8 @@ static const char *fragment =
     "   vec2 world=rot*q;"
     "   vec3 viewDir=normalize(eye-vec3(world.x,-depth,world.y));"
     "   vec3 halfDir=normalize(key+viewDir);"
-    "   if(timber!=3 || surfaceN.y<.999){"
+    "   vec3 albedo=wood;"
+    "   {"
     "     float relief=timber==3?0.:detail*(noise(fiber+.4)-fine);"
     "     vec3 normal=normalize(surfaceN+vec3(.067*relief,0.,.012*relief));"
     "     normal.xz=rot*normal.xz;"
@@ -105,14 +112,17 @@ static const char *fragment =
     "     float rim=pow(1.-clamp(dot(viewDir,normal),0.,1.),4.);"
     "     wood+=vec3(.92,.96,1.)*(.105*satin/rough+.075*rim*sky);"
     "   }"
-    "   if(surfaceN.y>.999){"
+    "   if(timber==3) wood=mix(wood,albedo,face);"
+    // Derivatives must be evaluated before branching across the curved edge.
+    "   float aa=max(.023,max(fwidth(q.x),fwidth(q.y))*.75);"
+    "   if(face>0.){"
+    "     vec3 bareWood=wood;"
     "     vec2 halfGrid=gridExtent;"
     "     vec2 local=fract(q+halfGrid+.5)-.5;"
     "     vec2 d=abs(local);"
     "     vec2 slope=d.x<d.y?vec2(local.x,0.):vec2(0.,local.y);"
     "     slope=clamp(slope/.025,-1.,1.);"
     "     float line=max(min(d.x,d.y),max(abs(q.x)-halfGrid.x,abs(q.y)-halfGrid.y));"
-    "     float aa=max(.023,max(fwidth(q.x),fwidth(q.y))*.75);"
     "     float ink=1.-smoothstep(.025-aa,.025+aa,line);"
     "     float mid=halfGrid.x;"
     "     vec2 a=abs(q);"
@@ -162,6 +172,7 @@ static const char *fragment =
     "       light*=(1.-shadow*.86*contact)*(1.-shadow*.78*penumbra);"
     "     }"
     "     wood=mix(vec3(.068,.038,.018),wood,light);"
+    "     wood=mix(bareWood,wood,face);"
     "   }"
     "   color=vec4(wood,1.);"
     " } else {"
@@ -261,7 +272,7 @@ static Mesh lensMesh(void) {
 // a rounded box, with matching normals at the seams. The block depth is
 // .067 times its width, so scale the vertical radius in model coordinates.
 static Mesh boardMesh(void) {
-    const float samples[]={-1,-.67f,-.33f,0,0,.33f,.67f,1};
+    const float samples[]={-1,-.8f,-.6f,-.4f,-.2f,0,0,.2f,.4f,.6f,.8f,1};
     const float bevel[]={.006f,.006f/.067f,.006f};
     enum { count=sizeof(samples)/sizeof(samples[0]) };
     Mesh m={0};

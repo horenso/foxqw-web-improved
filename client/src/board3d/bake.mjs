@@ -21,7 +21,7 @@ for (const [index, name] of ["kaya", "maple", "walnut"].entries()) {
       gl.attachShader(program, stage);
     }
     attach(gl.VERTEX_SHADER, `#version 300 es
-      out vec3 p,n;
+      centroid out vec3 p,n;
       void main(){
         vec2 v=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
         gl_Position=vec4(v,0.,1.);
