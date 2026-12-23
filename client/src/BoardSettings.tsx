@@ -35,7 +35,8 @@ export function useAppearance() {
   }
   const [mode, setMode] = usePreference("foxwq-web.dimension", 3, 2, 3);
   const [shadow, setShadow] = usePreference("foxwq-web.shadow", 82, 0, 100);
-  const [height, setHeight] = usePreference("foxwq-web.height", 9.5, 7.5, 14.3);
+  const [sides, setSides] = usePreference("foxwq-web.stoneSides", 2, 1, 2);
+  const [height, setHeight] = usePreference("foxwq-web.height", 9.5, 7, 14.3);
   const [degrees, setDegrees] = useState(() => {
     const tilt = stored("foxwq-web.orbit.v1")?.tilt;
     return Number.isFinite(tilt) ? Math.round(Math.max(0, Math.min(1.12, tilt)) * 180 / Math.PI) : 0;
@@ -65,7 +66,7 @@ export function useAppearance() {
     try { localStorage.setItem("foxwq-web.wood", JSON.stringify(value)); }
     catch { /* Session only. */ }
   }
-  return { confirmMoves, changeConfirmation, mode, setMode, shadow, setShadow, height, setHeight, degrees, angle, overhead, setOverhead, wood, material, fuzzy, placement };
+  return { confirmMoves, changeConfirmation, mode, setMode, shadow, setShadow, sides, setSides, height, setHeight, degrees, angle, overhead, setOverhead, wood, material, fuzzy, placement };
 }
 
 export function BoardSettings({ appearance: a, solid, coordinates, onCoordinates }: {
@@ -117,8 +118,12 @@ export function BoardSettings({ appearance: a, solid, coordinates, onCoordinates
         </div>
         <input id="board-angle" type="range" min="0" max="64" value={value}
           aria-valuetext={value + " degrees"} onInput={e => a.angle(e.currentTarget.valueAsNumber)} />
+        <div className="board-mode" role="group" aria-label="Stone shape">
+          <button type="button" aria-pressed={a.sides === 1} onClick={() => a.setSides(1)}>One-sided</button>
+          <button type="button" aria-pressed={a.sides === 2} onClick={() => a.setSides(2)}>Double-sided</button>
+        </div>
         <label for="stone-height">Stone height · {a.height.toFixed(1)} mm</label>
-        <input id="stone-height" type="range" min="7.5" max="14.3" step="0.1" value={a.height}
+        <input id="stone-height" type="range" min="7.0" max="14.3" step="0.1" value={a.height}
           aria-valuetext={a.height + " mm"} onInput={e => a.setHeight(e.currentTarget.valueAsNumber)} />
       </>}
       <label for="stone-shadow-strength">Stone shadows · {a.shadow}%</label>

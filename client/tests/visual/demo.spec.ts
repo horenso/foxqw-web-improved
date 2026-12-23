@@ -201,3 +201,28 @@ test("confirm moves keeps a selection local until explicitly submitted", async (
   await expect(page.locator("#white-player.to-play")).toBeVisible();
   await expect(button("Confirm")).toHaveCount(0);
 });
+
+test("3D stone shape and 7 mm height persist across reloads", async ({ page }) => {
+  await page.goto("/?demo");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const canvas = page.locator("#goban[data-rendered]");
+  const frame = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  await canvas.waitFor();
+  await button("Board settings").click();
+  await expect(button("Double-sided")).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel(/Angle/).fill("55");
+  await page.getByLabel(/Stone height/).fill("7");
+  await expect(page.getByText("Stone height · 7.0 mm")).toBeVisible();
+  const original = await frame();
+  await button("One-sided").click();
+  await expect.poll(async () => (await frame()) !== original).toBe(true);
+  await page.reload();
+  await canvas.waitFor();
+  await button("Board settings").click();
+  await expect(button("One-sided")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel(/Stone height/)).toHaveValue("7");
+  await button("Double-sided").click();
+  await expect.poll(async () => (await frame()) === original).toBe(true);
+  await button("2D").click();
+  await expect(page.getByRole("group", { name: "Stone shape" })).toHaveCount(0);
+});

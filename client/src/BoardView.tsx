@@ -302,7 +302,7 @@ export function BoardView({
       {!solid && wood.texture && <image href={wood.texture} x={inset} y={inset}
         width={width} height={width} pointerEvents="none" />}
       {/* The shader bakes its label atlas during initialization. */}
-      {use3D && <Board3D shadow={shadow} thickness={thickness} offsets={offsets} key={coordinates ? "labels" : "plain"} coordinates={coordinates}
+      {use3D && <Board3D flatBase={appearance.sides === 1} shadow={shadow} thickness={thickness} offsets={offsets} key={coordinates ? "labels" : "plain"} coordinates={coordinates}
         stones={s.stones} inset={inset} width={width} ready={ready} wood={appearance.wood}
         view={view} last={marker && last && !state.review?.variation && countdown === null
           ? last[2]! * size + last[1]! : -1} />}

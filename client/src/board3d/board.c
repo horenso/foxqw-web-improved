@@ -7,7 +7,7 @@
 
 static signed char cells[3*19*19];
 static signed char *const offsets = cells + 19*19;
-static Model body, stone;
+static Model body, doubleSided, oneSided;
 static Shader surface;
 static int eyeLoc, stoneLoc, neighborsLoc;
 static int shadowLoc, aspectLoc;
@@ -236,9 +236,9 @@ static const char *fragment =
     " }"
     "}";
 
-// Revolve two shallow caps with a smooth waist. The profile runs from
+// Revolve either profile around the vertical axis. The profile runs from
 // -1 to 1 so the height slider changes neither footprint nor contact point.
-static Mesh lensMesh(void) {
+static Mesh lensMesh(bool flatBase) {
     enum { rings=24, slices=40 };
     Mesh m={0};
     m.vertexCount=(rings+1)*slices;
@@ -248,15 +248,35 @@ static Mesh lensMesh(void) {
     m.indices=MemAlloc(3*m.triangleCount*sizeof(unsigned short));
     unsigned short *index=m.indices;
     for (int j=0;j<=rings;j++) {
-        float latitude=PI*(j/(float)rings-.5f);
-        float t=sinf(latitude), r=fmaxf(0,cosf(latitude));
-        float y=t*(.30f+fabsf(t)*(1.12f-.42f*t*t));
-        // dy/dt transforms the sphere normal by the inverse transpose.
-        float slope=.30f+fabsf(t)*(2.24f-1.68f*t*t);
+        float r, y, radial, vertical;
+        const int rim=6;
+        if (flatBase && j<rim) {
+            // Flat disk followed by a quarter ellipse tangent to the dome.
+            float a=(PI/2)*fmaxf(0,j-1)/(rim-1);
+            r=j==0 ? 0 : .88f+.12f*sinf(a);
+            y=-1+.24f*(1-cosf(a));
+            radial=.24f*sinf(a);
+            vertical=-.12f*cosf(a);
+        } else {
+            float latitude=flatBase ? (PI/2)*(j-rim)/(rings-rim) : PI*(j/(float)rings-.5f);
+            float t=sinf(latitude);
+            r=fmaxf(0,cosf(latitude));
+            // The profile derivative transforms the sphere normal by inverse transpose.
+            float slope;
+            if (flatBase) {
+                y=-.76f+1.76f*t*(.46f+.54f*t);
+                slope=1.76f*(.46f+1.08f*t);
+            } else {
+                y=t*(.30f+fabsf(t)*(1.12f-.42f*t*t));
+                slope=.30f+fabsf(t)*(2.24f-1.68f*t*t);
+            }
+            radial=r;
+            vertical=t/slope;
+        }
         for (int k=0;k<slices;k++) {
-            float a=2*PI*k/slices, x=r*cosf(a), z=r*sinf(a);
+            float a=2*PI*k/slices, c=cosf(a), s=sinf(a), x=r*c, z=r*s;
             int i=j*slices+k, next=j*slices+(k+1)%slices;
-            Vector3 n=Vector3Normalize((Vector3){x,t/slope,z});
+            Vector3 n=Vector3Normalize((Vector3){radial*c,vertical,radial*s});
             m.vertices[3*i]=x; m.vertices[3*i+1]=y; m.vertices[3*i+2]=z;
             m.normals[3*i]=n.x; m.normals[3*i+1]=n.y; m.normals[3*i+2]=n.z;
             if (j==rings) continue;
@@ -341,7 +361,8 @@ EMSCRIPTEN_KEEPALIVE signed char *initialize(void) {
     gridLoc = GetShaderLocation(surface,"gridExtent");
     body = model(boardMesh());
     body.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = coordinateTexture();
-    stone = model(lensMesh());
+    doubleSided = model(lensMesh(false));
+    oneSided = model(lensMesh(true));
     occupiedLoc = GetShaderLocation(surface,"occupied[0]");
     return cells;
 }
@@ -354,7 +375,7 @@ static void draw(Model m, Vector3 pos, Vector3 scale, int kind) {
 EMSCRIPTEN_KEEPALIVE void render(int w, int h, int pixelsX, int pixelsY, float margin, float tilt,
                                 float angle, float distance, float depth, float span,
                                 float height, float origin, int last, int tone, int timber,
-                                float shadow, float thickness) {
+                                float shadow, float thickness, int flatBase) {
     if (w<2 || h<2 || w>19 || h>19) return;
     float width=w-1+2*margin, length=h-1+2*margin;
     Vector3 eye={0,distance*cosf(tilt),distance*sinf(tilt)};
@@ -394,6 +415,6 @@ EMSCRIPTEN_KEEPALIVE void render(int w, int h, int pixelsX, int pixelsY, float m
         float neighbors[]={i%w>0 && cells[i-1], i%w<w-1 && cells[i+1],
                            i>=w && cells[i-w], i+w<w*h && cells[i+w]};
         SetShaderValue(surface,neighborsLoc,neighbors,SHADER_UNIFORM_VEC4);
-        draw(stone,(Vector3){x,radius,z},(Vector3){.485f,radius,.485f},cells[i]*(i==last ? 3 : 1));
+        draw(flatBase ? oneSided : doubleSided,(Vector3){x,radius,z},(Vector3){.485f,radius,.485f},cells[i]*(i==last ? 3 : 1));
     }
 }
