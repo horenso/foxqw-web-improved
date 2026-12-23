@@ -114,7 +114,9 @@ static const char *fragment =
     "   }"
     "   if(timber==3) wood=mix(wood,albedo,face);"
     // Derivatives must be evaluated before branching across the curved edge.
-    "   float aa=max(.023,max(fwidth(q.x),fwidth(q.y))*.75);"
+    "   vec2 dx=dFdx(q), dy=dFdy(q);"
+    "   vec2 footprint=abs(dx)+abs(dy);"
+    "   float aa=max(footprint.x,footprint.y)*.5;"
     "   if(face>0.){"
     "     vec3 bareWood=wood;"
     "     vec2 halfGrid=gridExtent;"
@@ -123,7 +125,8 @@ static const char *fragment =
     "     vec2 slope=d.x<d.y?vec2(local.x,0.):vec2(0.,local.y);"
     "     slope=clamp(slope/.025,-1.,1.);"
     "     float line=max(min(d.x,d.y),max(abs(q.x)-halfGrid.x,abs(q.y)-halfGrid.y));"
-    "     float ink=1.-smoothstep(.025-aa,.025+aa,line);"
+    "     float lineAA=(d.x<d.y?footprint.x:footprint.y)*.5;"
+    "     float ink=1.-smoothstep(.025-lineAA,.025+lineAA,line);"
     "     float mid=halfGrid.x;"
     "     vec2 a=abs(q);"
     "     if(size.x==size.y && (mid>8.9 || abs(mid-6.)<.01 || abs(mid-4.)<.01)){"
@@ -150,7 +153,12 @@ static const char *fragment =
     "     vec2 glyph=rot*(cell-anchor)/.82+.5;"
     "     vec2 tile=column?vec2(axis.x,0.):vec2(2.*halfGrid.y-axis.y,1.);"
     "     if((column || row) && all(lessThan(abs(glyph-.5),vec2(.48)))){"
-    "       float alpha=textureLod(texture0,(tile+glyph)/vec2(32.,2.),clamp(log2(aa*80.),0.,3.)).a;"
+    // Derive the mip level from the projected label footprint. The tile
+    // and anchor jump between labels, so differentiate q before the branch.
+    "       vec2 atlasScale=1./vec2(32.,2.);"
+    "       vec2 atlasDx=(rot*dx)*atlasScale/.82;"
+    "       vec2 atlasDy=(rot*dy)*atlasScale/.82;"
+    "       float alpha=textureGrad(texture0,(tile+glyph)*atlasScale,atlasDx,atlasDy).a;"
     "       wood=mix(wood,vec3(.19,.12,.064),alpha);"
     "     }"
     // Each soft shadow has radius .78 grid units, so only the four corners

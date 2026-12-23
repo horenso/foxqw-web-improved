@@ -46,15 +46,25 @@ export function Board3D({ wood, shadow, thickness, flatBase, offsets, stones, in
     };
   }, [ready, coordinates]);
 
-  // Only measure the canvas on resize. The observer survives camera changes.
+  // Match the display resolution, including page zoom, within a bounded GPU budget.
   const [pixels, setPixels] = useState(0);
   useLayoutEffect(() => {
     const canvas = ref.current!;
-    const observer = new ResizeObserver(() => {
-      setPixels(Math.min(1440, Math.round(canvas.getBoundingClientRect().width * devicePixelRatio)));
-    });
+    const viewport = window.visualViewport;
+    function resize() {
+      const displayScale = window.devicePixelRatio * (viewport?.scale ?? 1);
+      const width = canvas.getBoundingClientRect().width;
+      setPixels(Math.min(2048, Math.round(width * displayScale)));
+    }
+    const observer = new ResizeObserver(resize);
     observer.observe(canvas.closest("svg")!);
-    return () => observer.disconnect();
+    window.addEventListener("resize", resize);
+    viewport?.addEventListener("resize", resize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", resize);
+      viewport?.removeEventListener("resize", resize);
+    };
   }, []);
 
   useLayoutEffect(() => {
