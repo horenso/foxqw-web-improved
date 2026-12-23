@@ -33,6 +33,7 @@ for (const [index, name] of ["kaya", "maple", "walnut"].entries()) {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     gl.uniform2f(gl.getUniformLocation(program, "size"), 19.05, 19.05);
+    gl.uniform3f(gl.getUniformLocation(program, "eye"), 0, 100, 0);
     gl.uniform2f(gl.getUniformLocation(program, "turn"), 1, 0);
     gl.uniform1i(gl.getUniformLocation(program, "timber"), index);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

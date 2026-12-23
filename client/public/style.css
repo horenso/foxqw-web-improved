@@ -102,6 +102,9 @@ main:has(.layout.has-coordinates) {
   box-shadow: var(--box-shadow);
 }
 .has-coordinates .board-wrap:has(#board)::before { inset: var(--coordinate-gutter); }
+/* Follow the rounded silhouette even when the board is tilted. */
+.board-wrap:has(#goban[data-rendered])::before { box-shadow: none; }
+#board:has(#goban[data-rendered]) { filter: drop-shadow(0 3px 3px #0006) drop-shadow(2px 8px 10px #0003); }
 #board .byoyomi-countdown, #board .variation-number {
   font-size: 24px;
   -webkit-user-select: none;

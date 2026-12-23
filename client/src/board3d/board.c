@@ -62,31 +62,55 @@ static const char *fragment =
     "float noise(float t){return mix(hash(floor(t)),hash(floor(t)+1.),smoothstep(0.,1.,fract(t)));}"
     "void main(){"
     " mat2 rot=mat2(turn.x,turn.y,-turn.y,turn.x);"
+    " vec3 key=normalize(vec3(-.84,1.,-.58));"
     " if(kind==0){"
     "   vec2 q=p.xz*size;"
-    "   float u=q.x+.07*sin(q.y*.48+q.x*.7)+.03*sin(q.y*.91+q.x)+.009*noise(q.y);"
-    "   if(n.y<.5) u=p.y*size.x*.1+.04*sin(q.x*.74)+.05*noise(q.x*.47);"
-    "   float grain=.10*noise(u*7.)+.084*noise(36.*u)+.025*sin(51.*u)+.082*noise(1.7*u);"
-    "   vec3 wood=vec3(.949,.652,.218)-vec3(.84,.89,.53)*grain;"
-    // Maple has fine, low-contrast lines. Walnut has a broader, wavy figure.
+    // Continue the long grain over the front edge into curved growth rings.
+    "   vec3 surfaceN=normalize(n);"
+    "   float depth=(.5-p.y)*size.x*.067;"
+    "   float u=q.x+.084*sin(q.y*.48+q.x*.7)+.035*sin(q.y*.91+q.x)+.016*noise(q.y);"
+    "   u+=.12*noise(.57*u)+.033*noise(2.1*u+.14*q.y);"
+    "   u+=depth*(.19+.037*q.x)+.08*depth*depth;"
+    "   float fiber=18.*u+.21*noise(q.y*1.7+u);"
+    "   float detail=1.-smoothstep(.55,1.9,fwidth(fiber));"
+    "   float fine=mix(.5,noise(fiber),detail);"
+    "   float grain=.095*noise(6.*u)+.062*fine+.078*noise(1.7*u);"
+    "   vec3 wood=vec3(.992,.758,.377)-vec3(.82,.93,.71)*grain;"
     "   if(timber==1){"
-    "     float fine=.055*noise(22.*u)+.035*noise(6.*u)+.025*noise(1.6*u);"
-    "     wood=vec3(.985,.842,.64)-vec3(.61,.85,1.)*fine;"
+    "     grain=.050*fine+.035*noise(6.*u)+.025*noise(1.6*u);"
+    "     wood=vec3(.985,.842,.64)-vec3(.61,.85,1.)*grain;"
     "   }else if(timber==2){"
     "     float v=u+.22*sin(.55*u+.38*q.y)+.08*noise(.57*u);"
-    "     float bands=.095*noise(2.7*v)+.075*noise(13.*v)+.03*sin(31.*v)+.055*noise(v);"
-    "     wood=vec3(.79,.52,.34)-vec3(.86,.76,.62)*bands;"
+    "     grain=.095*noise(2.7*v)+.075*noise(13.*v)+.03*sin(31.*v)+.055*noise(v);"
+    "     wood=vec3(.79,.52,.34)-vec3(.86,.76,.62)*grain;"
+    "   }else if(timber==3){"
+    "     wood=vec3(214.,183.,125.)/255.;"
     "   }"
-    "   if(timber==3) wood=vec3(214.,183.,125.)/255.;"
-    "   if(n.y<.5) wood*=vec3(.56,.47,.42)*(.91+.14*p.y);"
-    "   else {"
-    "     if(timber!=3){"
-    "       vec2 t=rot*p.xz;"
-    "       wood+=vec3(.08,.14,.23)*smoothstep(.15,.55,-t.x+.28*t.y);"
-    "       wood+=.095*smoothstep(.494,.5,max(abs(p.x),abs(p.z)));"
-    "     }"
+    "   vec2 world=rot*q;"
+    "   vec3 viewDir=normalize(eye-vec3(world.x,-depth,world.y));"
+    "   vec3 halfDir=normalize(key+viewDir);"
+    "   if(timber!=3 || surfaceN.y<.999){"
+    "     float relief=timber==3?0.:detail*(noise(fiber+.4)-fine);"
+    "     vec3 normal=normalize(surfaceN+vec3(.067*relief,0.,.012*relief));"
+    "     normal.xz=rot*normal.xz;"
+    "     float diffuse=max(0.,dot(normal,key));"
+    "     float sky=max(normal.y,0.);"
+    "     wood*=mix(vec3(.58,.47,.39),vec3(.82),sky)+.25*diffuse;"
+    "     wood*=1.-.19*smoothstep(.15,.5,-p.y);"
+    // Satin finish: a wider light lobe across the fibers than along them.
+    "     vec3 delta=normal-halfDir;"
+    "     delta.xz=transpose(rot)*delta.xz;"
+    "     float rough=timber==3?1.:.76+1.6*grain+.23*fine;"
+    "     float satin=exp(-dot(delta*delta,vec3(4.,8.,14.))/rough);"
+    "     float rim=pow(1.-clamp(dot(viewDir,normal),0.,1.),4.);"
+    "     wood+=vec3(.92,.96,1.)*(.105*satin/rough+.075*rim*sky);"
+    "   }"
+    "   if(surfaceN.y>.999){"
     "     vec2 halfGrid=gridExtent;"
-    "     vec2 d=abs(fract(q+halfGrid+.5)-.5);"
+    "     vec2 local=fract(q+halfGrid+.5)-.5;"
+    "     vec2 d=abs(local);"
+    "     vec2 slope=d.x<d.y?vec2(local.x,0.):vec2(0.,local.y);"
+    "     slope=clamp(slope/.025,-1.,1.);"
     "     float line=max(min(d.x,d.y),max(abs(q.x)-halfGrid.x,abs(q.y)-halfGrid.y));"
     "     float aa=max(.023,max(fwidth(q.x),fwidth(q.y))*.75);"
     "     float ink=1.-smoothstep(.025-aa,.025+aa,line);"
@@ -95,9 +119,17 @@ static const char *fragment =
     "     if(size.x==size.y && (mid>8.9 || abs(mid-6.)<.01 || abs(mid-4.)<.01)){"
     "       vec2 corner=abs(a-(mid-(mid<5.?2.:3.)));"
     "       float star=mid>8.9?length(min(a,corner)):min(length(a),length(corner));"
-    "       ink=max(ink,1.-smoothstep(.091-aa,.091+aa,star));"
+    "       float dotInk=1.-smoothstep(.091-aa,.091+aa,star);"
+    "       slope=mix(slope,local/.091,dotInk);"
+    "       ink=max(ink,dotInk);"
     "     }"
-    "     wood=mix(wood,vec3(.19,.12,.064),ink);"
+    // Raised lacquer catches a narrow strip of light. Limit the peak
+    // and soften the relief as lines approach a single pixel.
+    "     vec2 tilt=rot*slope*(.32*min(1.,.035/aa));"
+    "     vec3 lacquer=normalize(vec3(tilt.x,1.,tilt.y));"
+    "     float glint=pow(max(0.,dot(lacquer,halfDir)),56.);"
+    "     vec3 inkColor=vec3(.085,.061,.045)+vec3(.16,.17,.18)*glint;"
+    "     wood=mix(wood,inkColor,ink);"
     // Express the fragment relative to the nearest label, keeping text upright.
     "     vec2 cell=q+halfGrid;"
     "     vec2 axis=round(cell);"
@@ -139,7 +171,6 @@ static const char *fragment =
     // eye and scaled surface position so reflections move with the camera.
     "   vec2 loc=rot*(stoneInfo.xy+.485*p.xz);"
     "   vec3 viewDir=normalize(eye-vec3(loc.x,.485*(1.+p.y)/aspect,loc.y));"
-    "   vec3 key=normalize(vec3(-.84,1.,-.58));"
     "   float diffuse=max(0.,dot(normal,key));"
     "   float grazing=1.-max(0.,dot(normal,viewDir));"
     "   vec3 halfDir=normalize(key+viewDir);"
@@ -226,6 +257,45 @@ static Mesh lensMesh(void) {
     return m;
 }
 
+// Subdivide only near the twelve edges. Project the six face grids onto
+// a rounded box, with matching normals at the seams. The block depth is
+// .067 times its width, so scale the vertical radius in model coordinates.
+static Mesh boardMesh(void) {
+    const float samples[]={-1,-.67f,-.33f,0,0,.33f,.67f,1};
+    const float bevel[]={.006f,.006f/.067f,.006f};
+    enum { count=sizeof(samples)/sizeof(samples[0]) };
+    Mesh m={0};
+    m.vertexCount=6*count*count;
+    m.triangleCount=12*(count-1)*(count-1);
+    m.vertices=MemAlloc(3*m.vertexCount*sizeof(float));
+    m.normals=MemAlloc(3*m.vertexCount*sizeof(float));
+    m.indices=MemAlloc(3*m.triangleCount*sizeof(unsigned short));
+    unsigned short *index=m.indices;
+    int vertexIndex=0;
+    for (int axis=0;axis<3;axis++) for (int side=-1;side<=1;side+=2) {
+        for (int j=0;j<count;j++) for (int i=0;i<count;i++,vertexIndex++) {
+            // Reverse the first tangent on negative faces to preserve winding.
+            int sample[3];
+            sample[axis]=side>0 ? count-1 : 0;
+            sample[(axis+1)%3]=side>0 ? i : count-1-i;
+            sample[(axis+2)%3]=j;
+            float length=sqrtf(1+samples[i]*samples[i]+samples[j]*samples[j]);
+            for (int k=0;k<3;k++) {
+                float normal=samples[sample[k]]/length;
+                float sign=sample[k]<count/2 ? -1.f : 1.f;
+                m.normals[3*vertexIndex+k]=normal;
+                m.vertices[3*vertexIndex+k]=sign*(.5f-bevel[k])+normal*bevel[k];
+            }
+            if (i==count-1 || j==count-1) continue;
+            int a=vertexIndex, b=a+count;
+            *index++=a; *index++=a+1; *index++=b;
+            *index++=b; *index++=a+1; *index++=b+1;
+        }
+    }
+    UploadMesh(&m,false);
+    return m;
+}
+
 static Model model(Mesh mesh) {
     Model result = LoadModelFromMesh(mesh);
     result.materials[0].shader = surface;
@@ -258,7 +328,7 @@ EMSCRIPTEN_KEEPALIVE signed char *initialize(void) {
     lightLoc = GetShaderLocation(surface,"turn");
     sizeLoc = GetShaderLocation(surface,"size");
     gridLoc = GetShaderLocation(surface,"gridExtent");
-    body = model(GenMeshCube(1,1,1));
+    body = model(boardMesh());
     body.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = coordinateTexture();
     stone = model(lensMesh());
     occupiedLoc = GetShaderLocation(surface,"occupied[0]");
