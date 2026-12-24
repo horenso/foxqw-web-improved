@@ -222,7 +222,7 @@ export function BoardView({
     hover(null);
     play(selected);
   }
-  const coordinate = selected === null ? "" : `${"ABCDEFGHJKLMNOPQRST"[selected % size]}${size - Math.floor(selected / size)}`;
+  const coordinate = selected === null ? null : `${"ABCDEFGHJKLMNOPQRST"[selected % size]}${size - Math.floor(selected / size)}`;
   const preview = selected ?? playablePoint(state, state.preview);
   const last = s.last_move;
   const marker =
@@ -425,9 +425,9 @@ export function BoardView({
           : <Stone point={preview} color={s.turn} />)}
       </g>
     </svg>
-    {selected !== null && (appearance.floatingConfirm
+    {confirmMoves && (appearance.floatingConfirm
       ? <FloatingConfirm coordinate={coordinate} onConfirm={confirm} />
-      : <div className="move-confirmation" role="group" aria-label="Selected move">
+      : coordinate !== null && <div className="move-confirmation" role="group" aria-label="Selected move">
           <span>{coordinate}</span>
           <button type="button" className="button" onClick={confirm}>Confirm</button>
         </div>)}

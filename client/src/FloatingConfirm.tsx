@@ -17,7 +17,7 @@ function savedPosition() {
 }
 
 export function FloatingConfirm({ coordinate, onConfirm }: {
-  coordinate: string;
+  coordinate: string | null;
   onConfirm: () => void;
 }) {
   const [position, setPosition] = useState(savedPosition);
@@ -80,15 +80,19 @@ export function FloatingConfirm({ coordinate, onConfirm }: {
   }, []);
 
   const inset = buttonSize + 2 * margin;
+  const inactive = coordinate === null;
   return <div ref={viewport} className="floating-confirm-viewport">
-    <div className="move-confirmation floating-confirm" role="group" aria-label="Selected move" style={{
+    <div className="move-confirmation floating-confirm" role={inactive ? undefined : "group"}
+      aria-label={inactive ? undefined : "Selected move"} style={{
       left: `calc(${position.x * 100}% + ${margin - inset * position.x}px)`,
       top: `calc(${position.y * 100}% + ${margin - inset * position.y}px)`,
       width: buttonSize,
       height: buttonSize,
     }}>
       <button type="button" className="button" aria-label="Confirm"
-        title="Confirm move. Drag to reposition."
+        aria-disabled={inactive}
+        tabIndex={inactive ? -1 : undefined}
+        title={inactive ? "Drag to reposition." : "Confirm move. Drag to reposition."}
         onContextMenu={event => event.preventDefault()}
         onDragStart={event => event.preventDefault()}
         onPointerDown={event => {
@@ -104,10 +108,10 @@ export function FloatingConfirm({ coordinate, onConfirm }: {
           event.currentTarget.setPointerCapture?.(event.pointerId);
         }}
         onClick={event => {
-          if (!suppressClick.current || event.detail === 0) onConfirm();
+          if (!inactive && (!suppressClick.current || event.detail === 0)) onConfirm();
           suppressClick.current = false;
         }}>
-        Confirm<small>{coordinate}</small>
+        Confirm{!inactive && <small>{coordinate}</small>}
       </button>
     </div>
   </div>;

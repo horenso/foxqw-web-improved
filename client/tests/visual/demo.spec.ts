@@ -250,8 +250,15 @@ test("floating Confirm can be dragged without playing and remembers its position
   await page.keyboard.press("Escape");
   await button("Clear").click();
   await expect(button("Undo")).toBeDisabled();
-  await board.click();
   const confirm = button("Confirm");
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await expect(confirm).toHaveCSS("opacity", "0.48");
+  const idleCenter = (await confirm.boundingBox())!;
+  // A real pointer press reaches the draggable control even while confirmation is disabled.
+  if (isMobile) await page.touchscreen.tap(idleCenter.x + idleCenter.width / 2, idleCenter.y + idleCenter.height / 2);
+  else await page.mouse.click(idleCenter.x + idleCenter.width / 2, idleCenter.y + idleCenter.height / 2);
+  await expect(button("Undo")).toBeDisabled();
   const before = (await confirm.boundingBox())!;
   const start = { x: before.x + before.width / 2, y: before.y + before.height * .65 };
   await confirm.evaluate(element => {
@@ -280,15 +287,24 @@ test("floating Confirm can be dragged without playing and remembers its position
   const moved = (await confirm.boundingBox())!;
   expect(moved.x + moved.width / 2).toBeCloseTo(end.x, 0);
   expect(moved.y + moved.height * .65).toBeCloseTo(end.y, 0);
+  await expect(confirm).toBeDisabled();
   await page.reload();
   await button("Clear").click();
   await expect(button("Undo")).toBeDisabled();
-  await board.click();
+  await expect(confirm).toBeDisabled();
   const restored = (await confirm.boundingBox())!;
   expect(restored.x).toBeCloseTo(moved.x, 0);
   expect(restored.y).toBeCloseTo(moved.y, 0);
+  await board.click();
+  await expect(confirm).toBeEnabled();
+  await expect(confirm).toHaveCSS("opacity", "1");
+  await page.getByRole("heading", { name: "Board demo" }).click();
+  await expect(confirm).toBeDisabled();
+  await expect(button("Undo")).toBeDisabled();
+  await board.click();
   if (isMobile) await confirm.tap();
   else await confirm.click();
   await expect(page.getByText(/White to play/)).toBeVisible();
-  await expect(confirm).toHaveCount(0);
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toBeDisabled();
 });
