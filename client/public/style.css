@@ -505,6 +505,9 @@ button.player-name { text-align: left; }
   display: grid; gap: 12px; accent-color: #efc589; text-align: left;
 }
 .board-options strong { font-size: 16px; }
+.board-option-group { display: grid; gap: 12px; }
+.board-option-group h3 { margin: 0; font-size: 13px; color: #ddd; }
+.board-options-divider { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid #54514c; }
 .board-settings label { margin: 0; }
 .angle-row, .board-switch { display: flex; align-items: center; justify-content: space-between; }
 .board-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -515,7 +518,7 @@ button.player-name { text-align: left; }
   display: block; height: 32px; border-radius: 4px; margin-bottom: 5px;
   background-size: 300%; background-position: center;
 }
-.board-switch { border-top: 1px solid #494949; padding-top: 12px; cursor: pointer; }
+.board-switch { min-height: 24px; cursor: pointer; }
 .board-switch input {
   appearance: none; width: 38px; height: 22px; background: #555; border-radius: 20px;
   padding: 3px; margin: 0; cursor: pointer;

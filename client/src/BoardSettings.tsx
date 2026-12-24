@@ -115,43 +115,52 @@ export function BoardSettings({ appearance: a, solid, coordinates, onCoordinates
       aria-expanded={open} onClick={() => show(!open)}><Icon icon={faGear} /></button>
     {open && <section className="board-options" aria-label="Board settings">
       <strong>Board settings</strong>
-      <div className="board-mode" role="group" aria-label="Board view">
-        {[2, 3].map(mode => <button key={mode} type="button" aria-pressed={a.mode === mode}
-          onClick={() => a.setMode(mode)}>{mode}D</button>)}
-      </div>
-      {solid && <>
-        <div className="angle-row">
-          <label for="board-angle">Angle · {value}°</label>
-          <button type="button" disabled={!a.degrees} onClick={() => a.setOverhead(!a.overhead)}>
-            {a.overhead ? "Restore angle" : "Top view"}
-          </button>
+      <section className="board-option-group" aria-labelledby="board-visual-settings">
+        <h3 id="board-visual-settings">Visual settings</h3>
+        <div className="board-mode" role="group" aria-label="Board view">
+          {[2, 3].map(mode => <button key={mode} type="button" aria-pressed={a.mode === mode}
+            onClick={() => a.setMode(mode)}>{mode}D</button>)}
         </div>
-        <input id="board-angle" type="range" min="0" max="64" value={value}
-          aria-valuetext={value + " degrees"} onInput={e => a.angle(e.currentTarget.valueAsNumber)} />
-        <div className="board-mode" role="group" aria-label="Stone shape">
-          <button type="button" aria-pressed={a.sides === 1} onClick={() => a.setSides(1)}>One-sided</button>
-          <button type="button" aria-pressed={a.sides === 2} onClick={() => a.setSides(2)}>Double-sided</button>
+        {solid && <>
+          <div className="angle-row">
+            <label for="board-angle">Angle · {value}°</label>
+            <button type="button" disabled={!a.degrees} onClick={() => a.setOverhead(!a.overhead)}>
+              {a.overhead ? "Restore angle" : "Top view"}
+            </button>
+          </div>
+          <input id="board-angle" type="range" min="0" max="64" value={value}
+            aria-valuetext={value + " degrees"} onInput={e => a.angle(e.currentTarget.valueAsNumber)} />
+        </>}
+        <div role="group" aria-label="Wood material" className="wood-options">
+          {woods.map(({ name, color, texture }, i) => <button key={name} type="button" aria-pressed={a.wood === i}
+            onClick={() => a.material(i)}><span style={{ backgroundColor: color, backgroundImage: texture ? `url(${texture})` : "none" }} />{name}</button>)}
         </div>
-        <label for="stone-height">Stone height · {a.height.toFixed(1)} mm</label>
-        <input id="stone-height" type="range" {...(a.sides === 1 ? oneSidedHeight : doubleSidedHeight)} step="0.1" value={a.height}
-          aria-valuetext={a.height + " mm"} onInput={e => a.setHeight(e.currentTarget.valueAsNumber)} />
-      </>}
-      <label for="stone-shadow-strength">Stone shadows · {a.shadow}%</label>
-      <input id="stone-shadow-strength" type="range" min="0" max="100" value={a.shadow}
-        aria-valuetext={a.shadow + "%"} onInput={e => a.setShadow(e.currentTarget.valueAsNumber)} />
-      <div role="group" aria-label="Wood material" className="wood-options">
-        {woods.map(({ name, color, texture }, i) => <button key={name} type="button" aria-pressed={a.wood === i}
-          onClick={() => a.material(i)}><span style={{ backgroundColor: color, backgroundImage: texture ? `url(${texture})` : "none" }} />{name}</button>)}
-      </div>
-      <label className="board-switch">Confirm moves<input type="checkbox" checked={a.confirmMoves}
-        onChange={e => a.changeConfirmation(e.currentTarget.checked)} /></label>
-      {a.confirmMoves && <label className="board-switch">Floating confirm button
-        <input type="checkbox" checked={a.floatingConfirm}
-          onChange={e => a.changeFloatingConfirm(e.currentTarget.checked)} /></label>}
-      <label className="board-switch">Coordinates<input type="checkbox" checked={coordinates}
-        onChange={e => onCoordinates(e.currentTarget.checked)} /></label>
-      <label className="board-switch">Fuzzy stone placement<input type="checkbox" checked={a.fuzzy}
-        onChange={e => a.placement(e.currentTarget.checked)} /></label>
+        <label className="board-switch">Coordinates<input type="checkbox" checked={coordinates}
+          onChange={e => onCoordinates(e.currentTarget.checked)} /></label>
+        {solid && <>
+          <div className="board-mode" role="group" aria-label="Stone shape">
+            <button type="button" aria-pressed={a.sides === 1} onClick={() => a.setSides(1)}>One-sided</button>
+            <button type="button" aria-pressed={a.sides === 2} onClick={() => a.setSides(2)}>Double-sided</button>
+          </div>
+          <label for="stone-height">Stone height · {a.height.toFixed(1)} mm</label>
+          <input id="stone-height" type="range" {...(a.sides === 1 ? oneSidedHeight : doubleSidedHeight)} step="0.1" value={a.height}
+            aria-valuetext={a.height + " mm"} onInput={e => a.setHeight(e.currentTarget.valueAsNumber)} />
+        </>}
+        <label for="stone-shadow-strength">Stone shadows · {a.shadow}%</label>
+        <input id="stone-shadow-strength" type="range" min="0" max="100" value={a.shadow}
+          aria-valuetext={a.shadow + "%"} onInput={e => a.setShadow(e.currentTarget.valueAsNumber)} />
+        <label className="board-switch">Fuzzy stone placement<input type="checkbox" checked={a.fuzzy}
+          onChange={e => a.placement(e.currentTarget.checked)} /></label>
+      </section>
+      <hr className="board-options-divider" />
+      <section className="board-option-group" aria-labelledby="board-playing-settings">
+        <h3 id="board-playing-settings">Playing settings</h3>
+        <label className="board-switch">Confirm moves<input type="checkbox" checked={a.confirmMoves}
+          onChange={e => a.changeConfirmation(e.currentTarget.checked)} /></label>
+        {a.confirmMoves && <label className="board-switch">Floating confirm button
+          <input type="checkbox" checked={a.floatingConfirm}
+            onChange={e => a.changeFloatingConfirm(e.currentTarget.checked)} /></label>}
+      </section>
     </section>}
   </div>;
 }
