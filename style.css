@@ -538,11 +538,11 @@ button.player-name { text-align: left; }
 
 
 .floating-confirm-viewport { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
-.floating-confirm { position: absolute; pointer-events: auto; }
+.floating-confirm { position: absolute; pointer-events: auto; touch-action: none; }
 .floating-confirm .button {
   width: 100%; height: 100%; border-radius: 50%; padding: 0;
-  touch-action: none; user-select: none; cursor: grab;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab;
   box-shadow: 0 3px 12px #0006; font-size: 13px;
 }
 .floating-confirm .button:active { cursor: grabbing; }
-.floating-confirm small { display: block; font-size: 11px; }
+.floating-confirm small { display: block; font-size: 11px; pointer-events: none; }
