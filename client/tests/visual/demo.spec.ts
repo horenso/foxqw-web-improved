@@ -175,10 +175,11 @@ test("confirm moves keeps a selection local until explicitly submitted", async (
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const board = page.locator("#board");
   await button("Board settings").click();
-  await page.getByLabel("Confirm moves").check();
   await button("2D").click();
+  await page.getByLabel("Confirm moves").check();
   await page.keyboard.press("Escape");
   await button("Clear").click();
+  await expect(button("Undo")).toBeDisabled();
   await board.click();
   await page.mouse.move(0, 0);
   await expect(page.locator(".stone-preview .stone")).toHaveCount(1);
@@ -187,7 +188,8 @@ test("confirm moves keeps a selection local until explicitly submitted", async (
   const box = (await board.boundingBox())!;
   await board.click({ position: { x: box.width * .605, y: box.height / 2 } });
   await expect(page.getByRole("group", { name: "Selected move" })).toContainText("M10");
-  await button("Cancel").click();
+  await expect(button("Cancel")).toHaveCount(0);
+  await page.getByRole("heading", { name: "Board demo" }).click();
   await expect(button("Confirm")).toHaveCount(0);
   await expect(page.locator(".board-stones .stone")).toHaveCount(0);
   await button("Board settings").click();
@@ -233,4 +235,51 @@ test("3D stone shapes retain separate height ranges and saved values", async ({ 
   await expect.poll(async () => (await frame()) === original).toBe(true);
   await button("2D").click();
   await expect(page.getByRole("group", { name: "Stone shape" })).toHaveCount(0);
+});
+
+test("floating Confirm can be dragged without playing and remembers its position", async ({ page, isMobile }) => {
+  await page.goto("/?demo");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const board = page.locator("#board");
+  const floating = page.getByLabel("Floating confirm button");
+  await button("Board settings").click();
+  await button("2D").click();
+  await expect(floating).toHaveCount(0);
+  await page.getByLabel("Confirm moves").check();
+  await floating.check();
+  await page.keyboard.press("Escape");
+  await button("Clear").click();
+  await expect(button("Undo")).toBeDisabled();
+  await board.click();
+  const confirm = button("Confirm");
+  const before = (await confirm.boundingBox())!;
+  const start = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+  const end = { x: 120, y: 120 };
+  if (isMobile) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [end] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } else {
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 8 });
+    await page.mouse.up();
+  }
+  await expect(confirm).toBeVisible();
+  await expect(page.getByText(/Black to play/)).toBeVisible();
+  const moved = (await confirm.boundingBox())!;
+  expect(moved.x + moved.width / 2).toBeCloseTo(end.x, 0);
+  expect(moved.y + moved.height / 2).toBeCloseTo(end.y, 0);
+  await page.reload();
+  await button("Clear").click();
+  await expect(button("Undo")).toBeDisabled();
+  await board.click();
+  const restored = (await confirm.boundingBox())!;
+  expect(restored.x).toBeCloseTo(moved.x, 0);
+  expect(restored.y).toBeCloseTo(moved.y, 0);
+  if (isMobile) await confirm.tap();
+  else await confirm.click();
+  await expect(page.getByText(/White to play/)).toBeVisible();
+  await expect(confirm).toHaveCount(0);
 });

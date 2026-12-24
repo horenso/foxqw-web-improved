@@ -26,16 +26,21 @@ function usePreference(key: string, initial: number, min: number, max: number) {
   }] as const;
 }
 
+function useToggle(key: string) {
+  const [enabled, setEnabled] = useState(() => stored(key) === true);
+  return [enabled, (next: boolean) => {
+    setEnabled(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); }
+    catch { /* Session only. */ }
+  }] as const;
+}
+
 const oneSidedHeight = { min: 3.5, max: 7 };
 const doubleSidedHeight = { min: 7, max: 14.3 };
 
 export function useAppearance() {
-  const [confirmMoves, setConfirmMoves] = useState(() => stored("foxwq-web.confirmMoves") === true);
-  function changeConfirmation(enabled: boolean) {
-    setConfirmMoves(enabled);
-    try { localStorage.setItem("foxwq-web.confirmMoves", JSON.stringify(enabled)); }
-    catch { /* Session only. */ }
-  }
+  const [confirmMoves, changeConfirmation] = useToggle("foxwq-web.confirmMoves");
+  const [floatingConfirm, changeFloatingConfirm] = useToggle("foxwq-web.floatingConfirm");
   const [mode, setMode] = usePreference("foxwq-web.dimension", 3, 2, 3);
   const [shadow, setShadow] = usePreference("foxwq-web.shadow", 82, 0, 100);
   const [sides, setSides] = usePreference("foxwq-web.stoneSides", 2, 1, 2);
@@ -71,7 +76,7 @@ export function useAppearance() {
     try { localStorage.setItem("foxwq-web.wood", JSON.stringify(value)); }
     catch { /* Session only. */ }
   }
-  return { confirmMoves, changeConfirmation, mode, setMode, shadow, setShadow, sides, setSides, height, setHeight, degrees, angle, overhead, setOverhead, wood, material, fuzzy, placement };
+  return { confirmMoves, changeConfirmation, floatingConfirm, changeFloatingConfirm, mode, setMode, shadow, setShadow, sides, setSides, height, setHeight, degrees, angle, overhead, setOverhead, wood, material, fuzzy, placement };
 }
 
 export function BoardSettings({ appearance: a, solid, coordinates, onCoordinates }: {
@@ -140,6 +145,9 @@ export function BoardSettings({ appearance: a, solid, coordinates, onCoordinates
       </div>
       <label className="board-switch">Confirm moves<input type="checkbox" checked={a.confirmMoves}
         onChange={e => a.changeConfirmation(e.currentTarget.checked)} /></label>
+      {a.confirmMoves && <label className="board-switch">Floating confirm button
+        <input type="checkbox" checked={a.floatingConfirm}
+          onChange={e => a.changeFloatingConfirm(e.currentTarget.checked)} /></label>}
       <label className="board-switch">Coordinates<input type="checkbox" checked={coordinates}
         onChange={e => onCoordinates(e.currentTarget.checked)} /></label>
       <label className="board-switch">Fuzzy stone placement<input type="checkbox" checked={a.fuzzy}

@@ -1,5 +1,6 @@
 import { camera } from "./Orbit";
 import { BoardSettings, useAppearance, woods } from "./BoardSettings";
+import { FloatingConfirm } from "./FloatingConfirm";
 import { useMemo } from "preact/hooks";
 import { Board3D } from "./Board3D";
 import { Fragment, memo, useLayoutEffect, useRef, useState, type PointerEvent, type MouseEvent } from "preact/compat";
@@ -203,6 +204,25 @@ export function BoardView({
   useLayoutEffect(() => {
     if (selection !== null && selected === null) select(null);
   }, [selection, selected]);
+  useLayoutEffect(() => {
+    if (selected === null) return;
+    function dismiss(event: globalThis.PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (svg.current?.contains(target) || target.closest(".move-confirmation")) return;
+      select(null);
+      hover(null);
+    }
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [selected, hover]);
+  function confirm() {
+    if (selected === null) return;
+    select(null);
+    hover(null);
+    play(selected);
+  }
+  const coordinate = selected === null ? "" : `${"ABCDEFGHJKLMNOPQRST"[selected % size]}${size - Math.floor(selected / size)}`;
   const preview = selected ?? playablePoint(state, state.preview);
   const last = s.last_move;
   const marker =
@@ -405,14 +425,12 @@ export function BoardView({
           : <Stone point={preview} color={s.turn} />)}
       </g>
     </svg>
-    {selected !== null && <div className="move-confirmation" role="group" aria-label="Selected move">
-      <span>{"ABCDEFGHJKLMNOPQRST"[selected % size]}{size - Math.floor(selected / size)}</span>
-      <button type="button" className="button secondary" onClick={() => select(null)}>Cancel</button>
-      <button type="button" className="button" onClick={() => {
-        select(null);
-        play(selected);
-      }}>Confirm</button>
-    </div>}
+    {selected !== null && (appearance.floatingConfirm
+      ? <FloatingConfirm coordinate={coordinate} onConfirm={confirm} />
+      : <div className="move-confirmation" role="group" aria-label="Selected move">
+          <span>{coordinate}</span>
+          <button type="button" className="button" onClick={confirm}>Confirm</button>
+        </div>)}
     </>
   );
 }

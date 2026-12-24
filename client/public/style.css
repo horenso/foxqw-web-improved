@@ -531,7 +531,18 @@ button.player-name { text-align: left; }
   font-variant-numeric: tabular-nums;
 }
 .move-confirmation .button { width: auto; padding: 6px 12px; min-height: 36px; }
-.board-wrap .move-confirmation { position: absolute; top: -41px; left: 0; right: 42px; }
-.demo-surface .move-confirmation { margin-top: 10px; }
+.board-wrap .move-confirmation:not(.floating-confirm) { position: absolute; top: -41px; left: 0; right: 42px; }
+.demo-surface .move-confirmation:not(.floating-confirm) { margin-top: 10px; }
 .move-confirmation .button:last-child { background: #efc589; color: #242424; border-color: #efc589; }
 .move-confirmation .button:last-child:hover { background: #ffda9e; }
+
+
+.floating-confirm-viewport { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+.floating-confirm { position: absolute; pointer-events: auto; }
+.floating-confirm .button {
+  width: 100%; height: 100%; border-radius: 50%; padding: 0;
+  touch-action: none; user-select: none; cursor: grab;
+  box-shadow: 0 3px 12px #0006; font-size: 13px;
+}
+.floating-confirm .button:active { cursor: grabbing; }
+.floating-confirm small { display: block; font-size: 11px; }
