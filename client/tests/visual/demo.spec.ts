@@ -253,12 +253,21 @@ test("floating Confirm can be dragged without playing and remembers its position
   await board.click();
   const confirm = button("Confirm");
   const before = (await confirm.boundingBox())!;
-  const start = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+  const start = { x: before.x + before.width / 2, y: before.y + before.height * .65 };
+  await confirm.evaluate(element => {
+    element.addEventListener("gotpointercapture", event => {
+      element.releasePointerCapture((event as PointerEvent).pointerId);
+    }, { once: true });
+  });
   const end = { x: 120, y: 120 };
   if (isMobile) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [end] });
+    for (let step = 1; step <= 8; step++) {
+      const x = start.x + (end.x - start.x) * step / 8;
+      const y = start.y + (end.y - start.y) * step / 8;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] });
+    }
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   } else {
     await page.mouse.move(start.x, start.y);
@@ -270,7 +279,7 @@ test("floating Confirm can be dragged without playing and remembers its position
   await expect(page.getByText(/Black to play/)).toBeVisible();
   const moved = (await confirm.boundingBox())!;
   expect(moved.x + moved.width / 2).toBeCloseTo(end.x, 0);
-  expect(moved.y + moved.height / 2).toBeCloseTo(end.y, 0);
+  expect(moved.y + moved.height * .65).toBeCloseTo(end.y, 0);
   await page.reload();
   await button("Clear").click();
   await expect(button("Undo")).toBeDisabled();

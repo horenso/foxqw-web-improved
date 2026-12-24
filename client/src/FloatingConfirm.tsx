@@ -1,4 +1,4 @@
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 const positionKey = "foxwq-web.confirmPosition";
 const buttonSize = 72;
@@ -13,7 +13,7 @@ function savedPosition() {
       return { x: clamp(position.x), y: clamp(position.y) };
     }
   } catch { /* Use the default position. */ }
-  return { x: 1, y: 1 };
+  return { x: .94, y: .86 };
 }
 
 export function FloatingConfirm({ coordinate, onConfirm }: {
@@ -50,17 +50,49 @@ export function FloatingConfirm({ coordinate, onConfirm }: {
     return next;
   }
 
+  // Follow the pointer even if the browser transfers capture while the button moves.
+  useEffect(() => {
+    function onMove(event: PointerEvent) {
+      move(event.pointerId, event.clientX, event.clientY);
+    }
+    function onUp(event: PointerEvent) {
+      if (drag.current?.pointerId !== event.pointerId) return;
+      const next = move(event.pointerId, event.clientX, event.clientY);
+      drag.current = undefined;
+      if (next) {
+        try { localStorage.setItem(positionKey, JSON.stringify(next)); }
+        catch { /* The button keeps its position until dismissed. */ }
+      }
+    }
+    function onCancel(event: PointerEvent) {
+      if (drag.current?.pointerId !== event.pointerId) return;
+      setPosition(drag.current.position);
+      drag.current = undefined;
+    }
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onCancel, true);
+    return () => {
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onCancel, true);
+    };
+  }, []);
+
+  const inset = buttonSize + 2 * margin;
   return <div ref={viewport} className="floating-confirm-viewport">
     <div className="move-confirmation floating-confirm" role="group" aria-label="Selected move" style={{
-      left: `calc(${margin}px + (100% - ${buttonSize + 2 * margin}px) * ${position.x})`,
-      top: `calc(${margin}px + (100% - ${buttonSize + 2 * margin}px) * ${position.y})`,
+      left: `calc(${position.x * 100}% + ${margin - inset * position.x}px)`,
+      top: `calc(${position.y * 100}% + ${margin - inset * position.y}px)`,
       width: buttonSize,
       height: buttonSize,
     }}>
       <button type="button" className="button" aria-label="Confirm"
         title="Confirm move. Drag to reposition."
+        onContextMenu={event => event.preventDefault()}
+        onDragStart={event => event.preventDefault()}
         onPointerDown={event => {
-          if (!event.isPrimary || event.button !== 0) return;
+          if (drag.current || !event.isPrimary || event.button !== 0) return;
           suppressClick.current = false;
           drag.current = {
             pointerId: event.pointerId,
@@ -69,23 +101,7 @@ export function FloatingConfirm({ coordinate, onConfirm }: {
             position,
             moved: false,
           };
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerMove={event => move(event.pointerId, event.clientX, event.clientY)}
-        onPointerUp={event => {
-          if (drag.current?.pointerId !== event.pointerId) return;
-          const next = move(event.pointerId, event.clientX, event.clientY);
-          drag.current = undefined;
-          if (next) {
-            try { localStorage.setItem(positionKey, JSON.stringify(next)); }
-            catch { /* Session only. */ }
-          }
-        }}
-        onLostPointerCapture={event => {
-          if (drag.current?.pointerId === event.pointerId) {
-            setPosition(drag.current.position);
-            drag.current = undefined;
-          }
+          event.currentTarget.setPointerCapture?.(event.pointerId);
         }}
         onClick={event => {
           if (!suppressClick.current || event.detail === 0) onConfirm();
